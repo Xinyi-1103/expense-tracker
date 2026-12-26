@@ -14,7 +14,11 @@
 ## 🖼️ 畫面預覽
 
 <p align="center">
-  <img src="preview.png" alt="翻新椅的記帳網站畫面預覽" width="100%" />
+  <a href="https://xinyi-1103.github.io/expense-tracker/">
+    <img src="preview.png" alt="翻新椅的記帳網站畫面預覽（點擊開啟網站）" width="100%" />
+  </a>
+  <br />
+  <sub>👆 點擊上方預覽圖即可直接開啟網站操作體驗</sub>
 </p>
 
 ---
