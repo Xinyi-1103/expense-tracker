@@ -11,6 +11,14 @@
 
 ---
 
+## 🖼️ 畫面預覽
+
+<p align="center">
+  <img src="preview.png" alt="翻新椅的記帳網站畫面預覽" width="100%" />
+</p>
+
+---
+
 ## ✨ 功能特色
 
 - **📝 快速記錄日常支出**
@@ -56,3 +64,4 @@
 | `styles.css` | 奶茶色系主題樣式與手機版響應式排版 |
 | `cat-logo.png` | 頁首與分頁水彩布偶貓圖示 |
 | `cat-sleep.png` | 空狀態去背熟睡布偶貓插圖 |
+| `preview.png` | README 網站畫面預覽圖（使用示範資料） |
