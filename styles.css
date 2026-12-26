@@ -1996,7 +1996,115 @@ body.modal-open {
     padding: 14px 16px 18px;
   }
 
+  /* 類別支出明細在手機版改為卡片式排版（與支出紀錄列表一致） */
+  .modal-table-wrapper {
+    overflow-x: visible;
+  }
+
   .modal-table {
-    min-width: 440px;
+    display: block;
+    width: 100%;
+    min-width: 0;
+  }
+
+  .modal-table thead {
+    display: none;
+  }
+
+  .modal-table tbody {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .modal-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
+    padding: 13px 14px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    background-color: #fffcf7;
+    box-shadow: 0 2px 8px rgba(92, 69, 48, 0.04);
+  }
+
+  .modal-table tbody tr td {
+    padding: 0;
+    border: none;
+    text-align: left;
+  }
+
+  .modal-table tbody tr td:nth-child(2) {
+    grid-column: 1;
+    grid-row: 1;
+    font-size: 0.98rem;
+    line-height: 1.4;
+    word-break: break-word;
+  }
+
+  .modal-table tbody tr td:nth-child(4) {
+    grid-column: 2;
+    grid-row: 1;
+    text-align: right;
+    align-self: start;
+    font-size: 1.02rem;
+    color: var(--accent-hover);
+  }
+
+  .modal-table tbody tr td:nth-child(1) {
+    grid-column: 1;
+    grid-row: 2;
+    align-self: center;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .modal-table tbody tr td:nth-child(3) {
+    grid-column: 2;
+    grid-row: 2;
+    justify-self: end;
+    align-self: center;
+  }
+
+  .modal-table tbody tr td:nth-child(5) {
+    grid-column: 1 / -1;
+    grid-row: 3;
+    max-width: none;
+    font-size: 0.84rem;
+    color: var(--text-secondary);
+  }
+
+  .modal-table tbody tr td:nth-child(6) {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    text-align: left;
+    padding-top: 2px;
+  }
+
+  .modal-table tfoot {
+    display: block;
+    margin-top: 12px;
+  }
+
+  .modal-table tfoot .modal-total-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 13px 14px;
+    border-radius: var(--radius-md);
+    background-color: var(--bg-soft);
+    border: 1px solid #d9c5ae;
+  }
+
+  .modal-table tfoot .modal-total-row td {
+    padding: 0;
+    border: none;
+    background: transparent;
+  }
+
+  .modal-table tfoot .modal-total-row td:nth-child(3),
+  .modal-table tfoot .modal-total-row td:nth-child(4) {
+    display: none;
   }
 }
