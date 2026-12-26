@@ -116,6 +116,13 @@
   const optionsModalError = document.getElementById("options-modal-error");
   const optionsManageList = document.getElementById("options-manage-list");
 
+  const deleteConfirmModal = document.getElementById("delete-confirm-modal");
+  const deleteModalCloseBtn = document.getElementById("delete-modal-close-btn");
+  const deleteTargetTitle = document.getElementById("delete-target-title");
+  const deleteTargetMeta = document.getElementById("delete-target-meta");
+  const deleteModalBackBtn = document.getElementById("delete-modal-back-btn");
+  const deleteModalConfirmBtn = document.getElementById("delete-modal-confirm-btn");
+
   // 狀態
   let ownerName = loadOwnerName();
   let categories = loadOptionList(CATEGORIES_STORAGE_KEY, LEGACY_CUSTOM_CATEGORIES_KEY, DEFAULT_CATEGORIES);
@@ -127,6 +134,7 @@
   let editingPhotoDataUrl = "";
   let activeOptionType = null; // "category" | "payment" | null
   let renamingOptionIndex = -1;
+  let pendingDeleteId = null;
 
   // 初始化
   init();
@@ -190,10 +198,20 @@
         closePhotoLightbox();
       }
     });
+    deleteModalCloseBtn.addEventListener("click", closeDeleteConfirmModal);
+    deleteModalBackBtn.addEventListener("click", closeDeleteConfirmModal);
+    deleteModalConfirmBtn.addEventListener("click", confirmDeleteExpense);
+    deleteConfirmModal.addEventListener("click", (event) => {
+      if (event.target === deleteConfirmModal) {
+        closeDeleteConfirmModal();
+      }
+    });
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         if (!photoLightboxModal.classList.contains("hidden")) {
           closePhotoLightbox();
+        } else if (!deleteConfirmModal.classList.contains("hidden")) {
+          closeDeleteConfirmModal();
         } else if (!ownerModal.classList.contains("hidden")) {
           closeOwnerModal();
         } else if (!optionsModal.classList.contains("hidden")) {
@@ -1026,13 +1044,48 @@
     const deleteBtn = event.target.closest(".btn-delete");
     if (!deleteBtn) return;
 
-    const id = deleteBtn.dataset.id;
+    const target = expenses.find((item) => item.id === deleteBtn.dataset.id);
+    if (target) {
+      openDeleteConfirmModal(target);
+    }
+  }
+
+  function openDeleteConfirmModal(item) {
+    pendingDeleteId = item.id;
+    deleteTargetTitle.textContent = item.title;
+    deleteTargetMeta.textContent = `${item.date} ・ ${item.category} ・ ${formatCurrency(item.amount)}`;
+    deleteConfirmModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    deleteModalBackBtn.focus();
+  }
+
+  function closeDeleteConfirmModal() {
+    pendingDeleteId = null;
+    deleteConfirmModal.classList.add("hidden");
+    if (
+      categoryModal.classList.contains("hidden") &&
+      optionsModal.classList.contains("hidden") &&
+      ownerModal.classList.contains("hidden") &&
+      photoLightboxModal.classList.contains("hidden")
+    ) {
+      document.body.classList.remove("modal-open");
+    }
+  }
+
+  function confirmDeleteExpense() {
+    if (!pendingDeleteId) {
+      closeDeleteConfirmModal();
+      return;
+    }
+
+    const id = pendingDeleteId;
     if (editingId === id) {
       editingId = null;
       editingPhotoDataUrl = "";
     }
     expenses = expenses.filter((item) => item.id !== id);
     saveExpenses();
+    closeDeleteConfirmModal();
     render();
   }
 

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>我的記帳網站</title>
   <link rel="icon" type="image/png" href="cat-logo.png" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=7" />
 </head>
 <body>
   <div class="page-wrapper">
@@ -402,6 +402,32 @@
     </div>
   </div>
 
-  <script src="app.js?v=2"></script>
+  <!-- 確認刪除支出彈出視窗 -->
+  <div id="delete-confirm-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="delete-modal-title">
+    <div class="modal-card delete-modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div>
+            <h2 id="delete-modal-title" class="modal-title">🗑️ 確認刪除這筆支出？</h2>
+            <p class="modal-subtitle">刪除後將無法復原，請先確認以下內容</p>
+          </div>
+        </div>
+        <button type="button" id="delete-modal-close-btn" class="btn-modal-close" aria-label="關閉視窗">&times;</button>
+      </div>
+
+      <div class="modal-body delete-modal-body">
+        <div class="delete-target-box">
+          <div id="delete-target-title" class="delete-target-title"></div>
+          <div id="delete-target-meta" class="delete-target-meta"></div>
+        </div>
+        <div class="owner-modal-actions">
+          <button type="button" id="delete-modal-back-btn" class="btn-cancel owner-action-btn">返回</button>
+          <button type="button" id="delete-modal-confirm-btn" class="btn-danger-solid owner-action-btn">確認刪除</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js?v=3"></script>
 </body>
 </html>
