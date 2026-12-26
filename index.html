@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&family=Newsreader:opsz,wght@6..72,400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@600&family=Vollkorn:wght@600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=11" />
+  <link rel="stylesheet" href="styles.css?v=14" />
 </head>
 <body>
   <div class="page-wrapper">
@@ -209,9 +209,32 @@
             </div>
           </div>
 
-          <div class="total-banner">
+          <div id="total-banner" class="total-banner">
             <span id="selected-month-label" class="total-label">本月總支出</span>
             <strong id="monthly-total" class="total-amount">NT$ 0</strong>
+          </div>
+
+          <div class="budget-bar" aria-label="每月預算或收入設定">
+            <div class="budget-input-row">
+              <div class="view-toggle budget-mode-toggle" role="group" aria-label="選擇月預算或月收入">
+                <button type="button" id="budget-mode-budget-btn" class="view-toggle-btn is-active" data-mode="budget" aria-pressed="true">月預算</button>
+                <button type="button" id="budget-mode-income-btn" class="view-toggle-btn" data-mode="income" aria-pressed="false">月收入</button>
+              </div>
+              <div class="budget-field">
+                <input
+                  type="number"
+                  id="monthly-budget-input"
+                  class="budget-input"
+                  placeholder="輸入本月預算（選填）"
+                  min="0"
+                  step="any"
+                  inputmode="decimal"
+                  aria-label="輸入本月預算金額"
+                />
+                <button type="button" id="budget-clear-btn" class="btn-budget-clear hidden" title="清除本月金額" aria-label="清除本月金額">清除</button>
+              </div>
+            </div>
+            <p id="budget-status" class="budget-status hidden" aria-live="polite"></p>
           </div>
 
           <div id="stats-empty" class="empty-state">
@@ -432,6 +455,6 @@
     </div>
   </div>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

@@ -841,7 +841,16 @@ a:hover {
   border-radius: var(--radius-card);
   background-color: var(--color-board);
   box-shadow: var(--cast-board);
-  margin-bottom: 20px;
+  margin-bottom: 12px;
+  transition: background-color var(--dur-short) var(--ease-out);
+}
+
+.total-banner.is-over-budget {
+  background-color: var(--color-danger);
+}
+
+.total-banner.is-over-budget .total-label {
+  color: var(--color-board-type);
 }
 
 .total-label {
@@ -858,6 +867,105 @@ a:hover {
   line-height: 1.05;
   color: var(--color-board-type);
   font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* Monthly Budget Bar */
+.budget-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 16px;
+  border-radius: var(--radius-card);
+  background-color: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+  margin-bottom: 20px;
+}
+
+.budget-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.budget-mode-toggle {
+  flex-shrink: 0;
+}
+
+.budget-mode-toggle .view-toggle-btn {
+  padding: 0 12px;
+  font-size: 0.84rem;
+}
+
+.budget-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 180px;
+  max-width: 280px;
+}
+
+.budget-input {
+  flex: 1;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: var(--rule-hair) solid var(--color-rule-2);
+  border-radius: var(--radius-input);
+  background-color: var(--color-cotton);
+  color: var(--color-ink);
+  font-family: var(--font-body);
+  font-size: 0.92rem;
+  font-variant-numeric: lining-nums tabular-nums;
+  text-align: right;
+  transition: border-color var(--dur-short) var(--ease-out), box-shadow var(--dur-short) var(--ease-out);
+}
+
+.budget-input::placeholder {
+  color: var(--color-muted);
+  text-align: left;
+}
+
+.budget-input:focus {
+  outline: none;
+  border-color: var(--color-focus);
+  box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.btn-budget-clear {
+  height: 36px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius-input);
+  background-color: var(--color-cotton);
+  color: var(--color-muted);
+  box-shadow: var(--edge-stock);
+  font-size: 0.8rem;
+  font-weight: 500;
+  font-family: inherit;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: transform var(--dur-short) var(--ease-out), color var(--dur-short) var(--ease-out);
+}
+
+.btn-budget-clear:hover {
+  transform: translateY(-1px);
+  color: var(--color-danger);
+}
+
+.budget-status {
+  margin: 0;
+  font-size: 0.84rem;
+  color: var(--color-muted);
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.budget-status.is-over {
+  color: var(--color-danger);
+  font-weight: 600;
 }
 
 .stats-content {
@@ -1061,8 +1169,9 @@ a:hover {
   font-family: var(--font-body);
   font-size: 0.84rem;
   font-weight: 500;
-  color: var(--color-paid);
-  background-color: var(--color-paid-soft);
+  color: var(--color-ink-2);
+  background-color: var(--color-paper-2);
+  border: var(--rule-hair) solid var(--color-rule);
   padding: 4px 12px;
   border-radius: var(--radius-input);
   font-variant-numeric: lining-nums tabular-nums;
@@ -1952,6 +2061,7 @@ body.modal-open {
   .expense-form input,
   .expense-form select,
   .month-input,
+  .budget-input,
   .inline-input,
   .inline-select,
   .options-new-input,
@@ -1999,7 +2109,27 @@ body.modal-open {
 
   .total-banner {
     padding: 16px;
+    margin-bottom: 12px;
+  }
+
+  .budget-bar {
+    padding: 12px;
     margin-bottom: 16px;
+  }
+
+  .budget-mode-toggle {
+    width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .budget-field {
+    max-width: none;
+    width: 100%;
+  }
+
+  .budget-status {
+    text-align: left;
   }
 
   .total-amount {
