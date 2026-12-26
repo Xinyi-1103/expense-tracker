@@ -1714,6 +1714,11 @@ body.modal-open {
     min-width: 0;
   }
 
+  .month-controls .month-input {
+    font-size: 0.92rem;
+    padding: 0 8px;
+  }
+
   .week-range-btn {
     width: 100%;
     justify-content: center;
@@ -1897,9 +1902,14 @@ body.modal-open {
     font-size: 0.96rem;
   }
 
+  .calendar-scroll {
+    overflow-x: hidden;
+  }
+
   .calendar-weekdays,
   .calendar-grid {
-    grid-template-columns: repeat(7, minmax(42px, 1fr));
+    width: 100%;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
   .calendar-weekday {
@@ -1908,28 +1918,36 @@ body.modal-open {
   }
 
   .calendar-day {
-    min-height: 78px;
-    padding: 4px 3px;
+    min-width: 0;
+    min-height: 76px;
+    padding: 4px 2px;
     gap: 3px;
+    overflow: hidden;
   }
 
   .calendar-day-num {
     min-width: 20px;
     height: 20px;
-    font-size: 0.74rem;
+    font-size: 0.72rem;
     padding: 0 4px;
   }
 
-  .calendar-item-btn {
-    padding: 2px 4px;
+  .calendar-day-items {
+    min-width: 0;
     gap: 3px;
-    font-size: 0.7rem;
+  }
+
+  .calendar-item-btn {
+    min-width: 0;
+    padding: 2px 3px;
+    gap: 2px;
+    font-size: 0.66rem;
     border-radius: 5px;
   }
 
   .calendar-item-dot {
-    width: 5px;
-    height: 5px;
+    width: 4px;
+    height: 4px;
   }
 
   /* 週檢視在手機改為直式清單，閱讀最清楚 */
