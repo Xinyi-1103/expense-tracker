@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>支出日曆 — 我的記帳網站</title>
   <link rel="icon" type="image/png" href="cat-logo.png" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
   <div class="page-wrapper">
@@ -18,7 +18,7 @@
           </div>
           <div>
             <h1 id="site-title-text" class="site-title">我的記帳網站</h1>
-            <p class="site-subtitle">以日曆檢視每日支出項目，點擊項目即可查看詳細內容 🐾</p>
+            <p class="site-subtitle">以日曆檢視每日支出項目，點擊日期可看當日列表、點擊項目可看詳細內容 🐾</p>
           </div>
         </div>
 
@@ -121,6 +121,51 @@
     </footer>
   </div>
 
+  <!-- 單日支出紀錄列表彈出視窗 -->
+  <div id="day-list-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="day-list-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div>
+            <h2 id="day-list-title" class="modal-title">單日支出紀錄</h2>
+            <p id="day-list-subtitle" class="modal-subtitle"></p>
+          </div>
+        </div>
+        <button type="button" id="day-list-close-btn" class="btn-modal-close" aria-label="關閉視窗">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <div id="day-list-empty" class="empty-state empty-state-compact hidden">
+          <p class="empty-title">這一天尚無支出紀錄 🐱</p>
+        </div>
+
+        <div id="day-list-table-wrapper" class="table-wrapper modal-table-wrapper">
+          <table class="records-table modal-table">
+            <thead>
+              <tr>
+                <th>類別</th>
+                <th>項目</th>
+                <th>支付方式</th>
+                <th class="col-amount">金額</th>
+                <th>備註</th>
+                <th class="col-photo">照片</th>
+              </tr>
+            </thead>
+            <tbody id="day-list-tbody"></tbody>
+            <tfoot>
+              <tr class="modal-total-row">
+                <td colspan="3" id="day-list-total-label" class="modal-total-label">當日總支出</td>
+                <td id="day-list-total-amount" class="cell-amount modal-total-amount">NT$ 0</td>
+                <td></td>
+                <td></td>
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- 單筆支出詳細內容彈出視窗 -->
   <div id="expense-detail-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
     <div class="modal-card detail-modal-card">
@@ -172,6 +217,6 @@
     </div>
   </div>
 
-  <script src="calendar.js?v=2"></script>
+  <script src="calendar.js?v=3"></script>
 </body>
 </html>

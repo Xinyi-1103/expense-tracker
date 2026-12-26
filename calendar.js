@@ -57,6 +57,16 @@
   const monthStatsEl = document.getElementById("cal-month-stats");
   const calendarGrid = document.getElementById("calendar-grid");
 
+  const dayListModal = document.getElementById("day-list-modal");
+  const dayListTitle = document.getElementById("day-list-title");
+  const dayListSubtitle = document.getElementById("day-list-subtitle");
+  const dayListCloseBtn = document.getElementById("day-list-close-btn");
+  const dayListEmpty = document.getElementById("day-list-empty");
+  const dayListTableWrapper = document.getElementById("day-list-table-wrapper");
+  const dayListTbody = document.getElementById("day-list-tbody");
+  const dayListTotalLabel = document.getElementById("day-list-total-label");
+  const dayListTotalAmount = document.getElementById("day-list-total-amount");
+
   const detailModal = document.getElementById("expense-detail-modal");
   const detailCategoryDot = document.getElementById("detail-category-dot");
   const detailTitle = document.getElementById("detail-title");
@@ -136,11 +146,33 @@
     });
 
     calendarGrid.addEventListener("click", (event) => {
+      const dayNumBtn = event.target.closest(".calendar-day-num");
+      if (dayNumBtn && dayNumBtn.dataset.date) {
+        openDayListModal(dayNumBtn.dataset.date);
+        return;
+      }
+
       const btn = event.target.closest(".calendar-item-btn");
       if (!btn) return;
       const item = expenses.find((entry) => entry.id === btn.dataset.id);
       if (item) {
         openDetailModal(item);
+      }
+    });
+
+    dayListTbody.addEventListener("click", (event) => {
+      const photoBtn = event.target.closest(".record-photo-btn");
+      if (!photoBtn) return;
+      const item = expenses.find((entry) => entry.id === photoBtn.dataset.id);
+      if (item) {
+        openDetailModal(item);
+      }
+    });
+
+    dayListCloseBtn.addEventListener("click", closeDayListModal);
+    dayListModal.addEventListener("click", (event) => {
+      if (event.target === dayListModal) {
+        closeDayListModal();
       }
     });
 
@@ -151,8 +183,12 @@
       }
     });
     document.addEventListener("keydown", (event) => {
-      if (event.key === "Escape" && !detailModal.classList.contains("hidden")) {
-        closeDetailModal();
+      if (event.key === "Escape") {
+        if (!detailModal.classList.contains("hidden")) {
+          closeDetailModal();
+        } else if (!dayListModal.classList.contains("hidden")) {
+          closeDayListModal();
+        }
       }
     });
 
@@ -517,10 +553,14 @@
     const dayHeader = document.createElement("div");
     dayHeader.className = "calendar-day-header";
 
-    const dayNumSpan = document.createElement("span");
-    dayNumSpan.className = "calendar-day-num";
-    dayNumSpan.textContent = dayLabel;
-    dayHeader.appendChild(dayNumSpan);
+    const dayNumBtn = document.createElement("button");
+    dayNumBtn.type = "button";
+    dayNumBtn.className = "calendar-day-num";
+    dayNumBtn.dataset.date = dateStr;
+    dayNumBtn.textContent = dayLabel;
+    dayNumBtn.title = `查看 ${dateStr} 支出紀錄列表`;
+    dayNumBtn.setAttribute("aria-label", `查看 ${dateStr} 支出紀錄列表`);
+    dayHeader.appendChild(dayNumBtn);
 
     cell.appendChild(dayHeader);
 
@@ -551,6 +591,110 @@
     }
 
     return cell;
+  }
+
+  // ===== 單日支出紀錄列表彈出視窗 =====
+
+  function formatDateHeading(dateStr) {
+    const d = parseDateString(dateStr);
+    const weekdays = ["日", "一", "二", "三", "四", "五", "六"];
+    return `${d.getFullYear()} 年 ${d.getMonth() + 1} 月 ${d.getDate()} 日（${weekdays[d.getDay()]}）`;
+  }
+
+  function openDayListModal(dateStr) {
+    const dayItems = expenses
+      .filter(
+        (item) =>
+          item.date === dateStr &&
+          (!selectedCategory || item.category === selectedCategory)
+      )
+      .sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+
+    const dayTotal = dayItems.reduce((sum, item) => sum + item.amount, 0);
+    const catPrefix = selectedCategory ? `${selectedCategory} ・ ` : "";
+
+    dayListTitle.textContent = `${formatDateHeading(dateStr)} 支出紀錄`;
+    dayListSubtitle.textContent = `${catPrefix}共 ${dayItems.length} 筆`;
+
+    dayListTbody.innerHTML = "";
+
+    if (dayItems.length === 0) {
+      dayListEmpty.classList.remove("hidden");
+      dayListTableWrapper.classList.add("hidden");
+    } else {
+      dayListEmpty.classList.add("hidden");
+      dayListTableWrapper.classList.remove("hidden");
+
+      const fragment = document.createDocumentFragment();
+      dayItems.forEach((item) => {
+        const tr = document.createElement("tr");
+
+        const tdCategory = document.createElement("td");
+        const catTag = document.createElement("span");
+        catTag.className = "category-tag";
+        const catDot = document.createElement("span");
+        catDot.className = "category-dot";
+        catDot.style.backgroundColor = getCategoryColor(item.category);
+        catTag.append(catDot, document.createTextNode(item.category));
+        tdCategory.appendChild(catTag);
+
+        const tdTitle = document.createElement("td");
+        tdTitle.className = "cell-title";
+        tdTitle.textContent = item.title;
+
+        const tdPayment = document.createElement("td");
+        const payBadge = document.createElement("span");
+        payBadge.className = "payment-badge";
+        payBadge.textContent = item.payment;
+        tdPayment.appendChild(payBadge);
+
+        const tdAmount = document.createElement("td");
+        tdAmount.className = "cell-amount";
+        tdAmount.textContent = formatCurrency(item.amount);
+
+        const tdNote = document.createElement("td");
+        tdNote.className = "cell-note";
+        tdNote.textContent = item.note || "—";
+
+        const tdPhoto = document.createElement("td");
+        tdPhoto.className = "cell-photo";
+        if (item.photo) {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = "record-photo-btn";
+          btn.dataset.id = item.id;
+          btn.title = `查看「${item.title}」詳細內容與照片`;
+          btn.setAttribute("aria-label", `查看 ${item.title} 詳細內容與照片`);
+
+          const img = document.createElement("img");
+          img.src = item.photo;
+          img.alt = `${item.title} 照片`;
+          img.className = "record-photo-thumb";
+          btn.appendChild(img);
+          tdPhoto.appendChild(btn);
+        } else {
+          tdPhoto.textContent = "—";
+        }
+
+        tr.append(tdCategory, tdTitle, tdPayment, tdAmount, tdNote, tdPhoto);
+        fragment.appendChild(tr);
+      });
+
+      dayListTbody.appendChild(fragment);
+      dayListTotalLabel.textContent = selectedCategory ? `${selectedCategory} 當日總支出` : "當日總支出";
+      dayListTotalAmount.textContent = formatCurrency(dayTotal);
+    }
+
+    dayListModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    dayListCloseBtn.focus();
+  }
+
+  function closeDayListModal() {
+    dayListModal.classList.add("hidden");
+    if (detailModal.classList.contains("hidden")) {
+      document.body.classList.remove("modal-open");
+    }
   }
 
   // ===== 單筆詳細內容彈出視窗 =====
@@ -597,6 +741,8 @@
 
   function closeDetailModal() {
     detailModal.classList.add("hidden");
-    document.body.classList.remove("modal-open");
+    if (dayListModal.classList.contains("hidden")) {
+      document.body.classList.remove("modal-open");
+    }
   }
 })();
