@@ -170,11 +170,12 @@ body {
   box-shadow: var(--shadow-card);
 }
 
-.empty-cat-svg {
-  width: 112px;
-  height: 72px;
+.empty-cat-img {
+  width: 176px;
+  max-width: 65%;
+  height: auto;
   display: block;
-  margin: 0 auto 8px;
+  margin: 0 auto 10px;
 }
 
 .btn-paw {
