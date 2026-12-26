@@ -132,12 +132,42 @@ body {
   display: block;
 }
 
+.site-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .site-title {
   margin: 0;
   font-size: 1.55rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--text-primary);
+}
+
+.btn-edit-owner {
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid #decbb6;
+  border-radius: 999px;
+  background-color: #fffaf2;
+  font-size: 0.78rem;
+  line-height: 1;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+}
+
+.btn-edit-owner:hover {
+  background-color: var(--accent-soft);
+  border-color: var(--accent);
+  transform: scale(1.06);
 }
 
 .site-subtitle {
@@ -308,6 +338,54 @@ body {
 .btn-option-cancel:hover {
   background-color: var(--bg-hover);
   color: var(--text-primary);
+}
+
+/* Owner Name Modal */
+.owner-modal-card {
+  max-width: 440px;
+}
+
+.owner-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.owner-input-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.owner-name-input {
+  height: 42px;
+  font-size: 0.96rem;
+}
+
+.owner-name-suffix {
+  font-size: 0.96rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.owner-modal-hint {
+  margin: 0;
+  font-size: 0.82rem;
+  color: var(--text-muted);
+}
+
+.owner-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.owner-action-btn {
+  min-width: 76px;
+  height: 38px;
 }
 
 /* Options Manage Modal */

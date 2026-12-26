@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "refurbished_chair_expenses_v1";
+  const OWNER_NAME_STORAGE_KEY = "refurbished_chair_owner_name_v1";
   const CATEGORIES_STORAGE_KEY = "refurbished_chair_categories_v2";
   const LEGACY_CUSTOM_CATEGORIES_KEY = "refurbished_chair_custom_categories_v1";
 
@@ -39,6 +40,8 @@
   ];
 
   // DOM 元素
+  const siteTitleText = document.getElementById("site-title-text");
+  const siteFooterText = document.getElementById("site-footer-text");
   const backHomeLink = document.getElementById("back-home-link");
   const viewMonthBtn = document.getElementById("view-month-btn");
   const viewWeekBtn = document.getElementById("view-week-btn");
@@ -79,6 +82,7 @@
   init();
 
   function init() {
+    applySiteBranding();
     populateCategoryFilter();
     syncControls();
 
@@ -194,6 +198,26 @@
   }
 
   // ===== 資料讀取 =====
+
+  function applySiteBranding() {
+    let ownerName = "";
+    try {
+      const saved = localStorage.getItem(OWNER_NAME_STORAGE_KEY);
+      if (typeof saved === "string") {
+        ownerName = saved.trim();
+      }
+    } catch {
+      // 忽略錯誤
+    }
+    const siteName = ownerName ? `${ownerName}的記帳網站` : "我的記帳網站";
+    document.title = `支出日曆 — ${siteName}`;
+    if (siteTitleText) {
+      siteTitleText.textContent = siteName;
+    }
+    if (siteFooterText) {
+      siteFooterText.textContent = `🐾 ${siteName} ・ 小貓陪你安心管荷包 🐾`;
+    }
+  }
 
   function loadCategories() {
     try {

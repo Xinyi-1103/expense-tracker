@@ -2,6 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "refurbished_chair_expenses_v1";
+  const OWNER_NAME_STORAGE_KEY = "refurbished_chair_owner_name_v1";
   const CATEGORIES_STORAGE_KEY = "refurbished_chair_categories_v2";
   const PAYMENTS_STORAGE_KEY = "refurbished_chair_payments_v2";
   const LEGACY_CUSTOM_CATEGORIES_KEY = "refurbished_chair_custom_categories_v1";
@@ -44,6 +45,18 @@
   ];
 
   // DOM 元素
+  const siteTitleText = document.getElementById("site-title-text");
+  const siteFooterText = document.getElementById("site-footer-text");
+  const editOwnerBtn = document.getElementById("edit-owner-btn");
+  const ownerModal = document.getElementById("owner-modal");
+  const ownerModalTitle = document.getElementById("owner-modal-title");
+  const ownerModalSubtitle = document.getElementById("owner-modal-subtitle");
+  const ownerModalCloseBtn = document.getElementById("owner-modal-close-btn");
+  const ownerNameForm = document.getElementById("owner-name-form");
+  const ownerNameInput = document.getElementById("owner-name-input");
+  const ownerModalCancelBtn = document.getElementById("owner-modal-cancel-btn");
+  const ownerModalSubmitBtn = document.getElementById("owner-modal-submit-btn");
+
   const exportBackupBtn = document.getElementById("export-backup-btn");
   const importBackupInput = document.getElementById("import-backup-input");
   const form = document.getElementById("expense-form");
@@ -104,6 +117,7 @@
   const optionsManageList = document.getElementById("options-manage-list");
 
   // 狀態
+  let ownerName = loadOwnerName();
   let categories = loadOptionList(CATEGORIES_STORAGE_KEY, LEGACY_CUSTOM_CATEGORIES_KEY, DEFAULT_CATEGORIES);
   let paymentMethods = loadOptionList(PAYMENTS_STORAGE_KEY, LEGACY_CUSTOM_PAYMENTS_KEY, DEFAULT_PAYMENT_METHODS);
   let expenses = loadExpenses();
@@ -118,10 +132,21 @@
   init();
 
   function init() {
+    applySiteBranding();
     dateInput.value = getTodayDateString();
     monthPicker.value = selectedMonth;
     renderSelectOptions(categorySelect, categories);
     renderSelectOptions(paymentSelect, paymentMethods);
+
+    editOwnerBtn.addEventListener("click", () => openOwnerModal(false));
+    ownerModalCloseBtn.addEventListener("click", closeOwnerModal);
+    ownerModalCancelBtn.addEventListener("click", closeOwnerModal);
+    ownerModal.addEventListener("click", (event) => {
+      if (event.target === ownerModal) {
+        closeOwnerModal();
+      }
+    });
+    ownerNameForm.addEventListener("submit", handleSaveOwnerName);
 
     form.addEventListener("submit", handleAddExpense);
     exportBackupBtn.addEventListener("click", handleExportBackup);
@@ -169,6 +194,8 @@
       if (event.key === "Escape") {
         if (!photoLightboxModal.classList.contains("hidden")) {
           closePhotoLightbox();
+        } else if (!ownerModal.classList.contains("hidden")) {
+          closeOwnerModal();
         } else if (!optionsModal.classList.contains("hidden")) {
           closeOptionsModal();
         } else if (!categoryModal.classList.contains("hidden")) {
@@ -178,6 +205,89 @@
     });
 
     render();
+
+    if (!hasSavedOwnerName()) {
+      openOwnerModal(true);
+    }
+  }
+
+  // ===== 自訂記帳本名稱 =====
+
+  function hasSavedOwnerName() {
+    try {
+      return localStorage.getItem(OWNER_NAME_STORAGE_KEY) !== null;
+    } catch {
+      return true;
+    }
+  }
+
+  function loadOwnerName() {
+    try {
+      const saved = localStorage.getItem(OWNER_NAME_STORAGE_KEY);
+      return typeof saved === "string" ? saved.trim() : "";
+    } catch {
+      return "";
+    }
+  }
+
+  function saveOwnerName(name) {
+    ownerName = name.trim();
+    try {
+      localStorage.setItem(OWNER_NAME_STORAGE_KEY, ownerName);
+    } catch {
+      // 忽略本地儲存錯誤
+    }
+    applySiteBranding();
+  }
+
+  function getSiteDisplayName() {
+    return ownerName ? `${ownerName}的記帳網站` : "我的記帳網站";
+  }
+
+  function applySiteBranding() {
+    const siteName = getSiteDisplayName();
+    document.title = siteName;
+    if (siteTitleText) {
+      siteTitleText.textContent = siteName;
+    }
+    if (siteFooterText) {
+      siteFooterText.textContent = `🐾 ${siteName} ・ 小貓陪你安心管荷包 🐾`;
+    }
+  }
+
+  function openOwnerModal(isFirstVisit) {
+    ownerModalTitle.textContent = isFirstVisit ? "🐾 歡迎使用記帳網站！" : "✏️ 修改記帳本名稱";
+    ownerModalSubtitle.textContent = isFirstVisit
+      ? "請輸入你的名字或暱稱，打造專屬你的記帳網站"
+      : "輸入新的名字或暱稱，立即更新網站標題";
+    ownerModalCancelBtn.textContent = isFirstVisit ? "先略過" : "取消";
+    ownerModalSubmitBtn.textContent = isFirstVisit ? "確定" : "儲存";
+    ownerNameInput.value = ownerName;
+
+    ownerModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    ownerNameInput.focus();
+    ownerNameInput.select();
+  }
+
+  function closeOwnerModal() {
+    if (!hasSavedOwnerName()) {
+      saveOwnerName("");
+    }
+    ownerModal.classList.add("hidden");
+    if (
+      categoryModal.classList.contains("hidden") &&
+      optionsModal.classList.contains("hidden") &&
+      photoLightboxModal.classList.contains("hidden")
+    ) {
+      document.body.classList.remove("modal-open");
+    }
+  }
+
+  function handleSaveOwnerName(event) {
+    event.preventDefault();
+    saveOwnerName(ownerNameInput.value);
+    closeOwnerModal();
   }
 
   // ===== 自訂下拉選單選項（新增／重新命名／刪除） =====
@@ -529,6 +639,7 @@
     const payload = {
       version: 1,
       exportedAt: new Date().toISOString(),
+      ownerName,
       categories,
       paymentMethods,
       expenses,
@@ -540,7 +651,7 @@
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = `翻新椅記帳備份_${getTodayDateString()}.json`;
+    link.download = `${ownerName || "我的"}記帳備份_${getTodayDateString()}.json`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -564,6 +675,11 @@
         if (!importedExpenses) {
           alert("這不是有效的記帳備份檔案，請確認選擇的是 .json 備份檔。");
           return;
+        }
+
+        // 若尚未自訂名稱且備份檔含名稱，則一併還原
+        if (!ownerName && parsed && typeof parsed.ownerName === "string" && parsed.ownerName.trim()) {
+          saveOwnerName(parsed.ownerName);
         }
 
         // 合併自訂類別與支付方式
