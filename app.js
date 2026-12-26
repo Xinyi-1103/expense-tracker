@@ -1,0 +1,1595 @@
+(() => {
+  "use strict";
+
+  const STORAGE_KEY = "refurbished_chair_expenses_v1";
+  const CATEGORIES_STORAGE_KEY = "refurbished_chair_categories_v2";
+  const PAYMENTS_STORAGE_KEY = "refurbished_chair_payments_v2";
+  const LEGACY_CUSTOM_CATEGORIES_KEY = "refurbished_chair_custom_categories_v1";
+  const LEGACY_CUSTOM_PAYMENTS_KEY = "refurbished_chair_custom_payments_v1";
+
+  const DEFAULT_CATEGORIES = [
+    "餐飲",
+    "交通",
+    "娛樂",
+    "日用品",
+    "醫療",
+    "宿舍",
+    "其他",
+    "學業",
+  ];
+
+  const DEFAULT_PAYMENT_METHODS = ["現金", "一卡通/悠遊卡"];
+
+  // 柔和大地／奶茶色系配色
+  const CATEGORY_COLORS = {
+    餐飲: "#C68B59",
+    交通: "#8FA38A",
+    娛樂: "#C98A82",
+    日用品: "#D9B37C",
+    醫療: "#8299A8",
+    宿舍: "#8C6B54",
+    其他: "#A8998E",
+    學業: "#A68EA3",
+  };
+
+  const EXTRA_CATEGORY_COLORS = [
+    "#B59272",
+    "#7F9C96",
+    "#C4939B",
+    "#A39A74",
+    "#8F8AA8",
+    "#C29C78",
+    "#8E9F8B",
+    "#B88A7D",
+  ];
+
+  // DOM 元素
+  const exportBackupBtn = document.getElementById("export-backup-btn");
+  const importBackupInput = document.getElementById("import-backup-input");
+  const form = document.getElementById("expense-form");
+  const titleInput = document.getElementById("expense-title");
+  const amountInput = document.getElementById("expense-amount");
+  const dateInput = document.getElementById("expense-date");
+  const categorySelect = document.getElementById("expense-category");
+  const paymentSelect = document.getElementById("expense-payment");
+  const editCategoryBtn = document.getElementById("edit-category-btn");
+  const editPaymentBtn = document.getElementById("edit-payment-btn");
+  const noteInput = document.getElementById("expense-note");
+  const photoFileInput = document.getElementById("expense-photo-file");
+  const photoCameraInput = document.getElementById("expense-photo-camera");
+  const photoPreviewBox = document.getElementById("photo-preview-box");
+  const photoPreviewImg = document.getElementById("photo-preview-img");
+  const photoRemoveBtn = document.getElementById("photo-remove-btn");
+  const formError = document.getElementById("form-error");
+
+  const monthPicker = document.getElementById("month-picker");
+  const prevMonthBtn = document.getElementById("prev-month-btn");
+  const nextMonthBtn = document.getElementById("next-month-btn");
+  const selectedMonthLabel = document.getElementById("selected-month-label");
+  const monthlyTotalEl = document.getElementById("monthly-total");
+
+  const statsEmpty = document.getElementById("stats-empty");
+  const statsContent = document.getElementById("stats-content");
+  const pieChartSvg = document.getElementById("pie-chart");
+  const pieTooltip = document.getElementById("pie-tooltip");
+  const categoryList = document.getElementById("category-list");
+
+  const recordsCount = document.getElementById("records-count");
+  const calendarLink = document.getElementById("calendar-link");
+  const recordsEmpty = document.getElementById("records-empty");
+  const recordsTableWrapper = document.getElementById("records-table-wrapper");
+  const recordsTbody = document.getElementById("records-tbody");
+
+  const categoryModal = document.getElementById("category-modal");
+  const modalCategoryDot = document.getElementById("modal-category-dot");
+  const modalTitle = document.getElementById("modal-title");
+  const modalSubtitle = document.getElementById("modal-subtitle");
+  const modalCloseBtn = document.getElementById("modal-close-btn");
+  const modalTbody = document.getElementById("modal-tbody");
+  const modalTotalLabel = document.getElementById("modal-total-label");
+  const modalTotalAmount = document.getElementById("modal-total-amount");
+
+  const photoLightboxModal = document.getElementById("photo-lightbox-modal");
+  const lightboxTitle = document.getElementById("lightbox-title");
+  const lightboxSubtitle = document.getElementById("lightbox-subtitle");
+  const lightboxImg = document.getElementById("lightbox-img");
+  const lightboxCloseBtn = document.getElementById("lightbox-close-btn");
+
+  const optionsModal = document.getElementById("options-modal");
+  const optionsModalTitle = document.getElementById("options-modal-title");
+  const optionsModalCloseBtn = document.getElementById("options-modal-close-btn");
+  const optionsNewInput = document.getElementById("options-new-input");
+  const optionsAddBtn = document.getElementById("options-add-btn");
+  const optionsModalError = document.getElementById("options-modal-error");
+  const optionsManageList = document.getElementById("options-manage-list");
+
+  // 狀態
+  let categories = loadOptionList(CATEGORIES_STORAGE_KEY, LEGACY_CUSTOM_CATEGORIES_KEY, DEFAULT_CATEGORIES);
+  let paymentMethods = loadOptionList(PAYMENTS_STORAGE_KEY, LEGACY_CUSTOM_PAYMENTS_KEY, DEFAULT_PAYMENT_METHODS);
+  let expenses = loadExpenses();
+  let selectedMonth = getInitialYearMonth();
+  let editingId = null;
+  let pendingPhotoDataUrl = "";
+  let editingPhotoDataUrl = "";
+  let activeOptionType = null; // "category" | "payment" | null
+  let renamingOptionIndex = -1;
+
+  // 初始化
+  init();
+
+  function init() {
+    dateInput.value = getTodayDateString();
+    monthPicker.value = selectedMonth;
+    renderSelectOptions(categorySelect, categories);
+    renderSelectOptions(paymentSelect, paymentMethods);
+
+    form.addEventListener("submit", handleAddExpense);
+    exportBackupBtn.addEventListener("click", handleExportBackup);
+    importBackupInput.addEventListener("change", handleImportBackup);
+    editCategoryBtn.addEventListener("click", () => openOptionsModal("category"));
+    editPaymentBtn.addEventListener("click", () => openOptionsModal("payment"));
+    optionsModalCloseBtn.addEventListener("click", closeOptionsModal);
+    optionsModal.addEventListener("click", (event) => {
+      if (event.target === optionsModal) {
+        closeOptionsModal();
+      }
+    });
+    optionsAddBtn.addEventListener("click", handleAddOptionInModal);
+    optionsNewInput.addEventListener("keydown", (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        handleAddOptionInModal();
+      }
+    });
+    optionsManageList.addEventListener("click", handleOptionsListClick);
+    optionsManageList.addEventListener("keydown", handleOptionsListKeydown);
+    photoFileInput.addEventListener("change", handleFormPhotoSelect);
+    photoCameraInput.addEventListener("change", handleFormPhotoSelect);
+    photoRemoveBtn.addEventListener("click", clearFormPhoto);
+    monthPicker.addEventListener("change", handleMonthChange);
+    prevMonthBtn.addEventListener("click", () => shiftMonth(-1));
+    nextMonthBtn.addEventListener("click", () => shiftMonth(1));
+    recordsTbody.addEventListener("click", handleTableClick);
+    recordsTbody.addEventListener("change", handleTableChange);
+    recordsTbody.addEventListener("keydown", handleTableKeydown);
+    modalTbody.addEventListener("click", handleModalPhotoClick);
+    modalCloseBtn.addEventListener("click", closeCategoryModal);
+    categoryModal.addEventListener("click", (event) => {
+      if (event.target === categoryModal) {
+        closeCategoryModal();
+      }
+    });
+    lightboxCloseBtn.addEventListener("click", closePhotoLightbox);
+    photoLightboxModal.addEventListener("click", (event) => {
+      if (event.target === photoLightboxModal) {
+        closePhotoLightbox();
+      }
+    });
+    document.addEventListener("keydown", (event) => {
+      if (event.key === "Escape") {
+        if (!photoLightboxModal.classList.contains("hidden")) {
+          closePhotoLightbox();
+        } else if (!optionsModal.classList.contains("hidden")) {
+          closeOptionsModal();
+        } else if (!categoryModal.classList.contains("hidden")) {
+          closeCategoryModal();
+        }
+      }
+    });
+
+    render();
+  }
+
+  // ===== 自訂下拉選單選項（新增／重新命名／刪除） =====
+
+  function loadOptionList(storageKey, legacyCustomKey, defaults) {
+    try {
+      const raw = localStorage.getItem(storageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const cleaned = parsed
+            .map((opt) => (typeof opt === "string" ? opt.trim() : ""))
+            .filter(Boolean);
+          if (cleaned.length > 0) {
+            return [...new Set(cleaned)];
+          }
+        }
+      }
+    } catch {
+      // 忽略錯誤
+    }
+
+    const merged = [...defaults];
+    try {
+      const legacyRaw = localStorage.getItem(legacyCustomKey);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (Array.isArray(parsed)) {
+          parsed.forEach((opt) => {
+            if (typeof opt === "string" && opt.trim() && !merged.includes(opt.trim())) {
+              merged.push(opt.trim());
+            }
+          });
+        }
+      }
+    } catch {
+      // 忽略錯誤
+    }
+    return merged;
+  }
+
+  function saveOptionList(storageKey, fullList) {
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(fullList));
+    } catch {
+      // 忽略本地儲存錯誤
+    }
+  }
+
+  function renderSelectOptions(selectEl, options, selectedValue) {
+    const current = selectedValue !== undefined ? selectedValue : selectEl.value;
+    selectEl.innerHTML = "";
+    options.forEach((opt) => {
+      const optionEl = document.createElement("option");
+      optionEl.value = opt;
+      optionEl.textContent = opt;
+      if (opt === current) optionEl.selected = true;
+      selectEl.appendChild(optionEl);
+    });
+  }
+
+  function openOptionsModal(type) {
+    activeOptionType = type;
+    renamingOptionIndex = -1;
+    optionsModalError.textContent = "";
+    optionsNewInput.value = "";
+
+    const isCategory = type === "category";
+    optionsModalTitle.textContent = isCategory ? "編輯類別選項" : "編輯支付方式選項";
+    optionsNewInput.placeholder = isCategory ? "輸入新類別名稱（例如：寵物）" : "輸入新支付方式（例如：信用卡、LINE Pay）";
+
+    renderOptionsManageList();
+    optionsModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    optionsNewInput.focus();
+  }
+
+  function closeOptionsModal() {
+    optionsModal.classList.add("hidden");
+    activeOptionType = null;
+    renamingOptionIndex = -1;
+    optionsModalError.textContent = "";
+    if (categoryModal.classList.contains("hidden") && photoLightboxModal.classList.contains("hidden")) {
+      document.body.classList.remove("modal-open");
+    }
+  }
+
+  function getActiveOptionContext() {
+    if (activeOptionType === "category") {
+      return {
+        list: categories,
+        storageKey: CATEGORIES_STORAGE_KEY,
+        selectEl: categorySelect,
+        isCategory: true,
+      };
+    }
+    return {
+      list: paymentMethods,
+      storageKey: PAYMENTS_STORAGE_KEY,
+      selectEl: paymentSelect,
+      isCategory: false,
+    };
+  }
+
+  function renderOptionsManageList() {
+    const { list, isCategory } = getActiveOptionContext();
+    optionsManageList.innerHTML = "";
+
+    list.forEach((opt, index) => {
+      const li = document.createElement("li");
+      li.className = "options-manage-item";
+      li.dataset.index = String(index);
+
+      if (index === renamingOptionIndex) {
+        li.classList.add("is-renaming");
+        const input = document.createElement("input");
+        input.type = "text";
+        input.className = "options-rename-input";
+        input.value = opt;
+        input.maxLength = 20;
+        input.setAttribute("aria-label", `重新命名 ${opt}`);
+
+        const actions = document.createElement("div");
+        actions.className = "options-item-actions";
+
+        const saveBtn = document.createElement("button");
+        saveBtn.type = "button";
+        saveBtn.className = "btn-save";
+        saveBtn.dataset.action = "save-rename";
+        saveBtn.textContent = "儲存";
+
+        const cancelBtn = document.createElement("button");
+        cancelBtn.type = "button";
+        cancelBtn.className = "btn-cancel";
+        cancelBtn.dataset.action = "cancel-rename";
+        cancelBtn.textContent = "取消";
+
+        actions.append(saveBtn, cancelBtn);
+        li.append(input, actions);
+      } else {
+        const left = document.createElement("div");
+        left.className = "options-item-left";
+
+        if (isCategory) {
+          const dot = document.createElement("span");
+          dot.className = "category-dot";
+          dot.style.backgroundColor = getCategoryColor(opt);
+          left.appendChild(dot);
+        }
+
+        const label = document.createElement("span");
+        label.className = "options-item-name";
+        label.textContent = opt;
+        left.appendChild(label);
+
+        const actions = document.createElement("div");
+        actions.className = "options-item-actions";
+
+        const renameBtn = document.createElement("button");
+        renameBtn.type = "button";
+        renameBtn.className = "btn-edit";
+        renameBtn.dataset.action = "rename";
+        renameBtn.textContent = "重新命名";
+
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "btn-delete";
+        deleteBtn.dataset.action = "delete";
+        deleteBtn.textContent = "刪除";
+
+        actions.append(renameBtn, deleteBtn);
+        li.append(left, actions);
+      }
+
+      optionsManageList.appendChild(li);
+    });
+  }
+
+  function handleAddOptionInModal() {
+    if (!activeOptionType) return;
+    optionsModalError.textContent = "";
+
+    const value = optionsNewInput.value.trim();
+    if (!value) {
+      optionsModalError.textContent = "請輸入選項名稱。";
+      optionsNewInput.focus();
+      return;
+    }
+
+    const { list, storageKey, selectEl } = getActiveOptionContext();
+    if (list.includes(value)) {
+      optionsModalError.textContent = `「${value}」已經存在於選單中了。`;
+      optionsNewInput.focus();
+      return;
+    }
+
+    list.push(value);
+    saveOptionList(storageKey, list);
+    renderSelectOptions(selectEl, list, value);
+    optionsNewInput.value = "";
+    renderOptionsManageList();
+    render();
+    optionsNewInput.focus();
+  }
+
+  function handleOptionsListClick(event) {
+    const btn = event.target.closest("button[data-action]");
+    if (!btn || !activeOptionType) return;
+
+    const li = btn.closest(".options-manage-item");
+    if (!li) return;
+    const index = Number(li.dataset.index);
+    const action = btn.dataset.action;
+    const { list, storageKey, selectEl } = getActiveOptionContext();
+    optionsModalError.textContent = "";
+
+    if (action === "rename") {
+      renamingOptionIndex = index;
+      renderOptionsManageList();
+      const input = optionsManageList.querySelector(".options-rename-input");
+      if (input) {
+        input.focus();
+        input.select();
+      }
+      return;
+    }
+
+    if (action === "cancel-rename") {
+      renamingOptionIndex = -1;
+      renderOptionsManageList();
+      return;
+    }
+
+    if (action === "save-rename") {
+      commitOptionRename(li, index);
+      return;
+    }
+
+    if (action === "delete") {
+      if (list.length <= 1) {
+        optionsModalError.textContent = "至少需要保留一個選項，無法全部刪除。";
+        return;
+      }
+      const removed = list[index];
+      list.splice(index, 1);
+      if (renamingOptionIndex === index) {
+        renamingOptionIndex = -1;
+      } else if (renamingOptionIndex > index) {
+        renamingOptionIndex -= 1;
+      }
+      saveOptionList(storageKey, list);
+      const nextSelected = selectEl.value === removed ? list[0] : selectEl.value;
+      renderSelectOptions(selectEl, list, nextSelected);
+      renderOptionsManageList();
+      render();
+    }
+  }
+
+  function handleOptionsListKeydown(event) {
+    const input = event.target.closest(".options-rename-input");
+    if (!input) return;
+    const li = input.closest(".options-manage-item");
+    if (!li) return;
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      commitOptionRename(li, Number(li.dataset.index));
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      renamingOptionIndex = -1;
+      optionsModalError.textContent = "";
+      renderOptionsManageList();
+    }
+  }
+
+  function commitOptionRename(li, index) {
+    const input = li.querySelector(".options-rename-input");
+    if (!input || !activeOptionType) return;
+
+    const { list, storageKey, selectEl, isCategory } = getActiveOptionContext();
+    const oldName = list[index];
+    const newName = input.value.trim();
+
+    if (!newName) {
+      optionsModalError.textContent = "選項名稱不能為空白。";
+      input.focus();
+      return;
+    }
+
+    if (newName !== oldName && list.includes(newName)) {
+      optionsModalError.textContent = `「${newName}」已經存在於選單中了。`;
+      input.focus();
+      return;
+    }
+
+    if (newName !== oldName) {
+      list[index] = newName;
+      saveOptionList(storageKey, list);
+
+      // 同步更新既有支出紀錄中的對應名稱，保持統計與列表一致
+      let expensesChanged = false;
+      expenses.forEach((item) => {
+        if (isCategory && item.category === oldName) {
+          item.category = newName;
+          expensesChanged = true;
+        } else if (!isCategory && item.payment === oldName) {
+          item.payment = newName;
+          expensesChanged = true;
+        }
+      });
+      if (expensesChanged) {
+        saveExpenses();
+      }
+
+      const nextSelected = selectEl.value === oldName ? newName : selectEl.value;
+      renderSelectOptions(selectEl, list, nextSelected);
+    }
+
+    renamingOptionIndex = -1;
+    optionsModalError.textContent = "";
+    renderOptionsManageList();
+    render();
+  }
+
+  function getCategoryColor(category) {
+    if (CATEGORY_COLORS[category]) {
+      return CATEGORY_COLORS[category];
+    }
+    const idx = categories.indexOf(category);
+    const colorIdx = idx >= 0 ? idx % EXTRA_CATEGORY_COLORS.length : 0;
+    return EXTRA_CATEGORY_COLORS[colorIdx];
+  }
+
+  // ===== 資料存取 =====
+
+  function loadExpenses() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function handleExportBackup() {
+    const payload = {
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      categories,
+      paymentMethods,
+      expenses,
+    };
+
+    const blob = new Blob([JSON.stringify(payload, null, 2)], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `翻新椅記帳備份_${getTodayDateString()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleImportBackup(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || ""));
+        const importedExpenses = Array.isArray(parsed)
+          ? parsed
+          : Array.isArray(parsed.expenses)
+            ? parsed.expenses
+            : null;
+
+        if (!importedExpenses) {
+          alert("這不是有效的記帳備份檔案，請確認選擇的是 .json 備份檔。");
+          return;
+        }
+
+        // 合併自訂類別與支付方式
+        if (parsed && Array.isArray(parsed.categories)) {
+          let catChanged = false;
+          parsed.categories.forEach((cat) => {
+            if (typeof cat === "string" && cat.trim() && !categories.includes(cat.trim())) {
+              categories.push(cat.trim());
+              catChanged = true;
+            }
+          });
+          if (catChanged) {
+            saveOptionList(CATEGORIES_STORAGE_KEY, categories);
+            renderSelectOptions(categorySelect, categories);
+          }
+        }
+
+        if (parsed && Array.isArray(parsed.paymentMethods)) {
+          let payChanged = false;
+          parsed.paymentMethods.forEach((pay) => {
+            if (typeof pay === "string" && pay.trim() && !paymentMethods.includes(pay.trim())) {
+              paymentMethods.push(pay.trim());
+              payChanged = true;
+            }
+          });
+          if (payChanged) {
+            saveOptionList(PAYMENTS_STORAGE_KEY, paymentMethods);
+            renderSelectOptions(paymentSelect, paymentMethods);
+          }
+        }
+
+        // 安全合併支出紀錄（不覆蓋已有紀錄，自動略過相同 ID）
+        const existingIds = new Set(expenses.map((item) => item.id));
+        const validNewItems = [];
+        let skipped = 0;
+
+        importedExpenses.forEach((rawItem) => {
+          if (!rawItem || typeof rawItem !== "object") return;
+          const title = typeof rawItem.title === "string" ? rawItem.title.trim() : "";
+          const amount = Number(rawItem.amount);
+          const date = typeof rawItem.date === "string" ? rawItem.date.trim() : "";
+          if (!title || !Number.isFinite(amount) || amount < 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+            return;
+          }
+
+          const id = typeof rawItem.id === "string" && rawItem.id ? rawItem.id : generateId();
+          if (existingIds.has(id)) {
+            skipped += 1;
+            return;
+          }
+
+          existingIds.add(id);
+          validNewItems.push({
+            id,
+            title,
+            amount: Math.round(amount * 100) / 100,
+            date,
+            category: typeof rawItem.category === "string" && rawItem.category.trim() ? rawItem.category.trim() : "其他",
+            payment: typeof rawItem.payment === "string" && rawItem.payment.trim() ? rawItem.payment.trim() : "現金",
+            note: typeof rawItem.note === "string" ? rawItem.note : "",
+            photo: typeof rawItem.photo === "string" ? rawItem.photo : "",
+            createdAt: Number(rawItem.createdAt) || Date.now(),
+          });
+        });
+
+        const prevLength = expenses.length;
+        expenses = [...expenses, ...validNewItems];
+        if (!saveExpenses()) {
+          expenses = expenses.slice(0, prevLength);
+          alert("瀏覽器儲存空間不足，匯入失敗。");
+          return;
+        }
+
+        render();
+        alert(`匯入完成！新增了 ${validNewItems.length} 筆支出紀錄${skipped > 0 ? `（已略過 ${skipped} 筆重複紀錄）` : ""}。`);
+      } catch {
+        alert("讀取備份檔失敗，請確認檔案格式是否正確。");
+      } finally {
+        event.target.value = "";
+      }
+    };
+
+    reader.onerror = () => {
+      alert("無法讀取選擇的檔案，請重試。");
+      event.target.value = "";
+    };
+
+    reader.readAsText(file, "utf-8");
+  }
+
+  function saveExpenses() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+      return true;
+    } catch {
+      formError.textContent = "瀏覽器儲存空間不足，無法寫入（建議移除部分舊照片或使用較小的圖片）。";
+      return false;
+    }
+  }
+
+  // ===== 圖片壓縮處理 =====
+
+  function compressImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith("image/")) {
+        reject(new Error("請選擇圖片檔案"));
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("讀取圖片失敗"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("無法解析這張圖片"));
+        img.onload = () => {
+          const maxSize = 800;
+          let { width, height } = img;
+          if (width > maxSize || height > maxSize) {
+            if (width >= height) {
+              height = Math.round((height * maxSize) / width);
+              width = maxSize;
+            } else {
+              width = Math.round((width * maxSize) / height);
+              height = maxSize;
+            }
+          }
+
+          const canvas = document.createElement("canvas");
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(img, 0, 0, width, height);
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+          resolve(dataUrl);
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleFormPhotoSelect(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file) return;
+    formError.textContent = "";
+
+    try {
+      pendingPhotoDataUrl = await compressImageFile(file);
+      photoPreviewImg.src = pendingPhotoDataUrl;
+      photoPreviewBox.classList.remove("hidden");
+    } catch (err) {
+      formError.textContent = err.message || "照片處理失敗，請換一張圖片再試。";
+    } finally {
+      event.target.value = "";
+    }
+  }
+
+  function clearFormPhoto() {
+    pendingPhotoDataUrl = "";
+    photoPreviewImg.removeAttribute("src");
+    photoPreviewBox.classList.add("hidden");
+    photoFileInput.value = "";
+    photoCameraInput.value = "";
+  }
+
+  // ===== 日期與格式化工具 =====
+
+  function getTodayDateString() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    const d = String(now.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+  }
+
+  function getCurrentYearMonth() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, "0");
+    return `${y}-${m}`;
+  }
+
+  function getInitialYearMonth() {
+    const params = new URLSearchParams(window.location.search);
+    const monthParam = params.get("month");
+    if (monthParam && /^\d{4}-\d{2}$/.test(monthParam)) {
+      return monthParam;
+    }
+    return getCurrentYearMonth();
+  }
+
+  function formatYearMonthLabel(ym) {
+    const [year, month] = ym.split("-");
+    return `${year} 年 ${Number(month)} 月 總支出`;
+  }
+
+  function formatCurrency(value) {
+    const isInteger = Number.isInteger(value);
+    const formatted = value.toLocaleString("zh-TW", {
+      minimumFractionDigits: isInteger ? 0 : 1,
+      maximumFractionDigits: 2,
+    });
+    return `NT$ ${formatted}`;
+  }
+
+  function generateId() {
+    if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+      return crypto.randomUUID();
+    }
+    return `exp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  }
+
+  // ===== 事件處理 =====
+
+  function handleAddExpense(event) {
+    event.preventDefault();
+    formError.textContent = "";
+
+    const title = titleInput.value.trim();
+    const amount = Number(amountInput.value);
+    const date = dateInput.value;
+    const category = categorySelect.value;
+    const payment = paymentSelect.value;
+    const note = noteInput.value.trim();
+
+    if (!title) {
+      formError.textContent = "請輸入支出項目。";
+      titleInput.focus();
+      return;
+    }
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+      formError.textContent = "請輸入大於 0 的正確金額。";
+      amountInput.focus();
+      return;
+    }
+
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      formError.textContent = "請選擇有效的日期。";
+      dateInput.focus();
+      return;
+    }
+
+    const newExpense = {
+      id: generateId(),
+      title,
+      amount: Math.round(amount * 100) / 100,
+      date,
+      category,
+      payment,
+      note,
+      photo: pendingPhotoDataUrl || "",
+      createdAt: Date.now(),
+    };
+
+    expenses.push(newExpense);
+    if (!saveExpenses()) {
+      expenses.pop();
+      return;
+    }
+
+    // 自動切換至該筆支出所屬月份，讓使用者立即看到新增結果
+    const expenseMonth = date.slice(0, 7);
+    if (expenseMonth !== selectedMonth) {
+      selectedMonth = expenseMonth;
+      monthPicker.value = selectedMonth;
+    }
+
+    // 清空文字、金額與照片欄位，保留日期、類別與支付方式方便連續記帳
+    titleInput.value = "";
+    amountInput.value = "";
+    noteInput.value = "";
+    clearFormPhoto();
+    titleInput.focus();
+
+    render();
+  }
+
+  function handleMonthChange() {
+    if (monthPicker.value) {
+      editingId = null;
+      selectedMonth = monthPicker.value;
+      render();
+    }
+  }
+
+  function shiftMonth(delta) {
+    editingId = null;
+    const [yearStr, monthStr] = selectedMonth.split("-");
+    const date = new Date(Number(yearStr), Number(monthStr) - 1 + delta, 1);
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    selectedMonth = `${y}-${m}`;
+    monthPicker.value = selectedMonth;
+    render();
+  }
+
+  function handleTableClick(event) {
+    const photoBtn = event.target.closest(".record-photo-btn");
+    if (photoBtn) {
+      const item = expenses.find((entry) => entry.id === photoBtn.dataset.id);
+      if (item && item.photo) {
+        openPhotoLightbox(item.photo, item.title, `${item.date} ・ ${formatCurrency(item.amount)}`);
+      }
+      return;
+    }
+
+    const inlineRemovePhotoBtn = event.target.closest(".btn-inline-photo-remove");
+    if (inlineRemovePhotoBtn) {
+      editingPhotoDataUrl = "";
+      const tr = inlineRemovePhotoBtn.closest("tr");
+      if (tr) updateInlinePhotoPreview(tr, "");
+      return;
+    }
+
+    const saveBtn = event.target.closest(".btn-save");
+    if (saveBtn) {
+      saveInlineEdit(saveBtn.closest("tr"), saveBtn.dataset.id);
+      return;
+    }
+
+    const cancelBtn = event.target.closest(".btn-cancel");
+    if (cancelBtn) {
+      editingId = null;
+      editingPhotoDataUrl = "";
+      render();
+      return;
+    }
+
+    const editBtn = event.target.closest(".btn-edit");
+    if (editBtn) {
+      editingId = editBtn.dataset.id;
+      const target = expenses.find((entry) => entry.id === editingId);
+      editingPhotoDataUrl = (target && target.photo) || "";
+      render();
+      const titleEl = recordsTbody.querySelector("tr.is-editing .inline-title");
+      if (titleEl) {
+        titleEl.focus();
+        titleEl.select();
+      }
+      return;
+    }
+
+    const deleteBtn = event.target.closest(".btn-delete");
+    if (!deleteBtn) return;
+
+    const id = deleteBtn.dataset.id;
+    if (editingId === id) {
+      editingId = null;
+      editingPhotoDataUrl = "";
+    }
+    expenses = expenses.filter((item) => item.id !== id);
+    saveExpenses();
+    render();
+  }
+
+  async function handleTableChange(event) {
+    const fileInput = event.target.closest(".inline-photo-input");
+    if (!fileInput) return;
+    const file = fileInput.files && fileInput.files[0];
+    if (!file) return;
+
+    try {
+      editingPhotoDataUrl = await compressImageFile(file);
+      const tr = fileInput.closest("tr");
+      if (tr) updateInlinePhotoPreview(tr, editingPhotoDataUrl);
+    } catch {
+      alert("照片處理失敗，請換一張圖片再試。");
+    } finally {
+      fileInput.value = "";
+    }
+  }
+
+  function updateInlinePhotoPreview(tr, dataUrl) {
+    const previewImg = tr.querySelector(".inline-photo-thumb");
+    const removeBtn = tr.querySelector(".btn-inline-photo-remove");
+    if (dataUrl) {
+      previewImg.src = dataUrl;
+      previewImg.classList.remove("hidden");
+      removeBtn.classList.remove("hidden");
+    } else {
+      previewImg.removeAttribute("src");
+      previewImg.classList.add("hidden");
+      removeBtn.classList.add("hidden");
+    }
+  }
+
+  function handleModalPhotoClick(event) {
+    const photoBtn = event.target.closest(".record-photo-btn");
+    if (!photoBtn) return;
+    const item = expenses.find((entry) => entry.id === photoBtn.dataset.id);
+    if (item && item.photo) {
+      openPhotoLightbox(item.photo, item.title, `${item.date} ・ ${formatCurrency(item.amount)}`);
+    }
+  }
+
+  function handleTableKeydown(event) {
+    const tr = event.target.closest("tr.is-editing");
+    if (!tr) return;
+
+    if (event.key === "Enter") {
+      event.preventDefault();
+      saveInlineEdit(tr, tr.dataset.id);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      editingId = null;
+      render();
+    }
+  }
+
+  function saveInlineEdit(tr, id) {
+    if (!tr || !id) return;
+
+    const dateEl = tr.querySelector(".inline-date");
+    const titleEl = tr.querySelector(".inline-title");
+    const categoryEl = tr.querySelector(".inline-category");
+    const paymentEl = tr.querySelector(".inline-payment");
+    const amountEl = tr.querySelector(".inline-amount");
+    const noteEl = tr.querySelector(".inline-note");
+
+    const date = dateEl.value;
+    const title = titleEl.value.trim();
+    const category = categoryEl.value;
+    const payment = paymentEl.value;
+    const amountRaw = amountEl.value.trim();
+    const amount = amountRaw === "" ? NaN : Number(amountRaw);
+    const note = noteEl.value.trim();
+
+    [dateEl, titleEl, amountEl].forEach((el) => el.classList.remove("is-invalid"));
+
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      dateEl.classList.add("is-invalid");
+      dateEl.focus();
+      return;
+    }
+
+    if (!title) {
+      titleEl.classList.add("is-invalid");
+      titleEl.focus();
+      return;
+    }
+
+    if (!Number.isFinite(amount) || amount < 0) {
+      amountEl.classList.add("is-invalid");
+      amountEl.focus();
+      return;
+    }
+
+    const target = expenses.find((item) => item.id === id);
+    if (!target) return;
+
+    const prevSnapshot = { ...target };
+    target.date = date;
+    target.title = title;
+    target.category = category;
+    target.payment = payment;
+    target.amount = Math.round(amount * 100) / 100;
+    target.note = note;
+    target.photo = editingPhotoDataUrl || "";
+
+    if (!saveExpenses()) {
+      Object.assign(target, prevSnapshot);
+      return;
+    }
+
+    editingId = null;
+    editingPhotoDataUrl = "";
+    render();
+  }
+
+  // ===== 畫面渲染 =====
+
+  function getMonthlyExpenses() {
+    return expenses
+      .filter((item) => item.date.startsWith(selectedMonth))
+      .sort((a, b) => {
+        if (a.date !== b.date) {
+          return b.date.localeCompare(a.date);
+        }
+        return (b.createdAt || 0) - (a.createdAt || 0);
+      });
+  }
+
+  function render() {
+    const monthlyExpenses = getMonthlyExpenses();
+    const total = monthlyExpenses.reduce((sum, item) => sum + item.amount, 0);
+
+    selectedMonthLabel.textContent = formatYearMonthLabel(selectedMonth);
+    monthlyTotalEl.textContent = formatCurrency(total);
+    recordsCount.textContent = `共 ${monthlyExpenses.length} 筆`;
+    if (calendarLink) {
+      calendarLink.href = `calendar.html?month=${encodeURIComponent(selectedMonth)}`;
+    }
+
+    renderStatsAndPie(monthlyExpenses, total);
+    renderRecordsTable(monthlyExpenses);
+  }
+
+  function renderStatsAndPie(monthlyExpenses, total) {
+    pieTooltip.classList.add("hidden");
+
+    if (monthlyExpenses.length === 0 || total <= 0) {
+      statsEmpty.classList.remove("hidden");
+      statsContent.classList.add("hidden");
+      pieChartSvg.innerHTML = "";
+      categoryList.innerHTML = "";
+      return;
+    }
+
+    statsEmpty.classList.add("hidden");
+    statsContent.classList.remove("hidden");
+
+    // 依類別彙整
+    const totalsByCategory = new Map();
+    for (const item of monthlyExpenses) {
+      const current = totalsByCategory.get(item.category) || 0;
+      totalsByCategory.set(item.category, current + item.amount);
+    }
+
+    const orderedCategories = [
+      ...categories,
+      ...[...totalsByCategory.keys()].filter((cat) => !categories.includes(cat)),
+    ];
+
+    const breakdown = orderedCategories
+      .filter((cat) => totalsByCategory.has(cat))
+      .map((cat) => {
+        const amount = totalsByCategory.get(cat);
+        return {
+          category: cat,
+          amount,
+          percent: (amount / total) * 100,
+          color: getCategoryColor(cat),
+        };
+      })
+      .sort((a, b) => b.amount - a.amount);
+
+    renderPieChart(breakdown);
+    renderCategoryList(breakdown);
+  }
+
+  function renderPieChart(breakdown) {
+    const svgNS = "http://www.w3.org/2000/svg";
+    pieChartSvg.innerHTML = "";
+
+    const cx = 120;
+    const cy = 120;
+    const r = 104;
+
+    if (breakdown.length === 1) {
+      const item = breakdown[0];
+      const circle = document.createElementNS(svgNS, "circle");
+      circle.setAttribute("cx", String(cx));
+      circle.setAttribute("cy", String(cy));
+      circle.setAttribute("r", String(r));
+      circle.setAttribute("fill", item.color);
+      circle.setAttribute("class", "pie-slice");
+      circle.dataset.category = item.category;
+      attachSliceHover(circle, item);
+      pieChartSvg.appendChild(circle);
+      return;
+    }
+
+    let currentAngle = -Math.PI / 2;
+
+    breakdown.forEach((item) => {
+      const sliceAngle = (item.percent / 100) * Math.PI * 2;
+      const endAngle = currentAngle + sliceAngle;
+
+      const x1 = cx + r * Math.cos(currentAngle);
+      const y1 = cy + r * Math.sin(currentAngle);
+      const x2 = cx + r * Math.cos(endAngle);
+      const y2 = cy + r * Math.sin(endAngle);
+      const largeArcFlag = sliceAngle > Math.PI ? 1 : 0;
+
+      const d = [
+        `M ${cx} ${cy}`,
+        `L ${x1.toFixed(2)} ${y1.toFixed(2)}`,
+        `A ${r} ${r} 0 ${largeArcFlag} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}`,
+        "Z",
+      ].join(" ");
+
+      const path = document.createElementNS(svgNS, "path");
+      path.setAttribute("d", d);
+      path.setAttribute("fill", item.color);
+      path.setAttribute("stroke", "#FFFDF9");
+      path.setAttribute("stroke-width", "2");
+      path.setAttribute("class", "pie-slice");
+      path.dataset.category = item.category;
+
+      attachSliceHover(path, item);
+      pieChartSvg.appendChild(path);
+
+      currentAngle = endAngle;
+    });
+  }
+
+  function attachSliceHover(element, item) {
+    element.addEventListener("mouseenter", () => highlightCategory(item.category, item));
+    element.addEventListener("mouseleave", clearHighlight);
+    element.addEventListener("click", () => openCategoryModal(item.category));
+  }
+
+  function renderCategoryList(breakdown) {
+    categoryList.innerHTML = "";
+
+    breakdown.forEach((item) => {
+      const li = document.createElement("li");
+      li.className = "category-item";
+      li.dataset.category = item.category;
+
+      const left = document.createElement("div");
+      left.className = "category-left";
+
+      const dot = document.createElement("span");
+      dot.className = "category-dot";
+      dot.style.backgroundColor = item.color;
+
+      const name = document.createElement("span");
+      name.className = "category-name";
+      name.textContent = item.category;
+
+      left.append(dot, name);
+
+      const right = document.createElement("div");
+      right.className = "category-right";
+
+      const amount = document.createElement("span");
+      amount.className = "category-amount";
+      amount.textContent = formatCurrency(item.amount);
+
+      const percent = document.createElement("span");
+      percent.className = "category-percent";
+      percent.textContent = `${item.percent.toFixed(1)}%`;
+
+      right.append(amount, percent);
+      li.append(left, right);
+
+      li.setAttribute("role", "button");
+      li.setAttribute("tabindex", "0");
+      li.setAttribute("aria-label", `查看 ${item.category} 類別支出明細`);
+      li.addEventListener("mouseenter", () => highlightCategory(item.category, item));
+      li.addEventListener("mouseleave", clearHighlight);
+      li.addEventListener("click", () => openCategoryModal(item.category));
+      li.addEventListener("keydown", (event) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          openCategoryModal(item.category);
+        }
+      });
+
+      categoryList.appendChild(li);
+    });
+  }
+
+  function highlightCategory(category, item) {
+    pieChartSvg.querySelectorAll(".pie-slice").forEach((el) => {
+      el.classList.toggle("active", el.dataset.category === category);
+    });
+    categoryList.querySelectorAll(".category-item").forEach((el) => {
+      el.classList.toggle("active", el.dataset.category === category);
+    });
+
+    pieTooltip.textContent = `${item.category}：${formatCurrency(item.amount)} (${item.percent.toFixed(1)}%)`;
+    pieTooltip.classList.remove("hidden");
+  }
+
+  function clearHighlight() {
+    pieChartSvg.querySelectorAll(".pie-slice.active").forEach((el) => el.classList.remove("active"));
+    categoryList.querySelectorAll(".category-item.active").forEach((el) => el.classList.remove("active"));
+    pieTooltip.classList.add("hidden");
+  }
+
+  // ===== 類別明細彈出視窗 =====
+
+  function openCategoryModal(category) {
+    const items = getMonthlyExpenses().filter((item) => item.category === category);
+    const categoryTotal = items.reduce((sum, item) => sum + item.amount, 0);
+    const [year, month] = selectedMonth.split("-");
+
+    modalCategoryDot.style.backgroundColor = getCategoryColor(category);
+    modalTitle.textContent = `${category} 支出明細`;
+    modalSubtitle.textContent = `${year} 年 ${Number(month)} 月 ・ 共 ${items.length} 筆`;
+
+    modalTbody.innerHTML = "";
+    const fragment = document.createDocumentFragment();
+
+    items.forEach((item) => {
+      const tr = document.createElement("tr");
+
+      const tdDate = document.createElement("td");
+      tdDate.className = "cell-date";
+      tdDate.textContent = item.date;
+
+      const tdTitle = document.createElement("td");
+      tdTitle.className = "cell-title";
+      tdTitle.textContent = item.title;
+
+      const tdPayment = document.createElement("td");
+      const payBadge = document.createElement("span");
+      payBadge.className = "payment-badge";
+      payBadge.textContent = item.payment;
+      tdPayment.appendChild(payBadge);
+
+      const tdAmount = document.createElement("td");
+      tdAmount.className = "cell-amount";
+      tdAmount.textContent = formatCurrency(item.amount);
+
+      const tdNote = document.createElement("td");
+      tdNote.className = "cell-note";
+      tdNote.textContent = item.note || "—";
+
+      const tdPhoto = document.createElement("td");
+      tdPhoto.className = "cell-photo";
+      if (item.photo) {
+        tdPhoto.appendChild(createPhotoThumbButton(item));
+      } else {
+        tdPhoto.textContent = "—";
+      }
+
+      tr.append(tdDate, tdTitle, tdPayment, tdAmount, tdNote, tdPhoto);
+      fragment.appendChild(tr);
+    });
+
+    modalTbody.appendChild(fragment);
+    modalTotalLabel.textContent = `${category} 總支出`;
+    modalTotalAmount.textContent = formatCurrency(categoryTotal);
+
+    categoryModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    modalCloseBtn.focus();
+  }
+
+  function closeCategoryModal() {
+    categoryModal.classList.add("hidden");
+    if (photoLightboxModal.classList.contains("hidden")) {
+      document.body.classList.remove("modal-open");
+    }
+  }
+
+  function openPhotoLightbox(src, title, subtitle) {
+    lightboxTitle.textContent = title || "支出照片";
+    lightboxSubtitle.textContent = subtitle || "";
+    lightboxImg.src = src;
+    photoLightboxModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    lightboxCloseBtn.focus();
+  }
+
+  function closePhotoLightbox() {
+    photoLightboxModal.classList.add("hidden");
+    lightboxImg.removeAttribute("src");
+    if (categoryModal.classList.contains("hidden")) {
+      document.body.classList.remove("modal-open");
+    }
+  }
+
+  function createPhotoThumbButton(item) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "record-photo-btn";
+    btn.dataset.id = item.id;
+    btn.title = `查看「${item.title}」的照片`;
+    btn.setAttribute("aria-label", `查看 ${item.title} 的照片`);
+
+    const img = document.createElement("img");
+    img.src = item.photo;
+    img.alt = `${item.title} 照片`;
+    img.className = "record-photo-thumb";
+    btn.appendChild(img);
+    return btn;
+  }
+
+  function renderRecordsTable(monthlyExpenses) {
+    recordsTbody.innerHTML = "";
+
+    if (monthlyExpenses.length === 0) {
+      recordsEmpty.classList.remove("hidden");
+      recordsTableWrapper.classList.add("hidden");
+      return;
+    }
+
+    recordsEmpty.classList.add("hidden");
+    recordsTableWrapper.classList.remove("hidden");
+
+    const fragment = document.createDocumentFragment();
+
+    monthlyExpenses.forEach((item) => {
+      if (item.id === editingId) {
+        fragment.appendChild(createEditableRow(item));
+        return;
+      }
+
+      const tr = document.createElement("tr");
+
+      // 日期
+      const tdDate = document.createElement("td");
+      tdDate.className = "cell-date";
+      tdDate.textContent = item.date;
+
+      // 項目
+      const tdTitle = document.createElement("td");
+      tdTitle.className = "cell-title";
+      tdTitle.textContent = item.title;
+
+      // 類別
+      const tdCategory = document.createElement("td");
+      const catTag = document.createElement("span");
+      catTag.className = "category-tag";
+      const catDot = document.createElement("span");
+      catDot.className = "category-dot";
+      catDot.style.backgroundColor = getCategoryColor(item.category);
+      catTag.append(catDot, document.createTextNode(item.category));
+      tdCategory.appendChild(catTag);
+
+      // 支付方式
+      const tdPayment = document.createElement("td");
+      const payBadge = document.createElement("span");
+      payBadge.className = "payment-badge";
+      payBadge.textContent = item.payment;
+      tdPayment.appendChild(payBadge);
+
+      // 金額
+      const tdAmount = document.createElement("td");
+      tdAmount.className = "cell-amount";
+      tdAmount.textContent = formatCurrency(item.amount);
+
+      // 備註
+      const tdNote = document.createElement("td");
+      tdNote.className = "cell-note";
+      tdNote.textContent = item.note || "—";
+
+      // 照片
+      const tdPhoto = document.createElement("td");
+      tdPhoto.className = "cell-photo";
+      if (item.photo) {
+        tdPhoto.appendChild(createPhotoThumbButton(item));
+      } else {
+        tdPhoto.textContent = "—";
+      }
+
+      // 操作按鈕（編輯 + 刪除）
+      const tdAction = document.createElement("td");
+      tdAction.className = "cell-action";
+      const actionGroup = document.createElement("div");
+      actionGroup.className = "action-buttons";
+
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "btn-edit";
+      editBtn.dataset.id = item.id;
+      editBtn.textContent = "編輯";
+      editBtn.setAttribute("aria-label", `編輯 ${item.title}`);
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn-delete";
+      delBtn.dataset.id = item.id;
+      delBtn.textContent = "刪除";
+      delBtn.setAttribute("aria-label", `刪除 ${item.title}`);
+
+      actionGroup.append(editBtn, delBtn);
+      tdAction.appendChild(actionGroup);
+
+      tr.append(tdDate, tdTitle, tdCategory, tdPayment, tdAmount, tdNote, tdPhoto, tdAction);
+      fragment.appendChild(tr);
+    });
+
+    recordsTbody.appendChild(fragment);
+  }
+
+  function createEditableRow(item) {
+    const tr = document.createElement("tr");
+    tr.className = "is-editing";
+    tr.dataset.id = item.id;
+
+    // 日期
+    const tdDate = document.createElement("td");
+    const dateEl = document.createElement("input");
+    dateEl.type = "date";
+    dateEl.className = "inline-input inline-date";
+    dateEl.value = item.date;
+    dateEl.setAttribute("aria-label", "編輯日期");
+    tdDate.appendChild(dateEl);
+
+    // 項目
+    const tdTitle = document.createElement("td");
+    const titleEl = document.createElement("input");
+    titleEl.type = "text";
+    titleEl.className = "inline-input inline-title";
+    titleEl.value = item.title;
+    titleEl.maxLength = 60;
+    titleEl.placeholder = "請輸入項目";
+    titleEl.setAttribute("aria-label", "編輯項目");
+    tdTitle.appendChild(titleEl);
+
+    // 類別
+    const tdCategory = document.createElement("td");
+    const catSelect = document.createElement("select");
+    catSelect.className = "inline-select inline-category";
+    catSelect.setAttribute("aria-label", "編輯類別");
+    const catOptions = categories.includes(item.category)
+      ? categories
+      : [...categories, item.category];
+    catOptions.forEach((cat) => {
+      const opt = document.createElement("option");
+      opt.value = cat;
+      opt.textContent = cat;
+      if (cat === item.category) opt.selected = true;
+      catSelect.appendChild(opt);
+    });
+    tdCategory.appendChild(catSelect);
+
+    // 支付方式
+    const tdPayment = document.createElement("td");
+    const paySelect = document.createElement("select");
+    paySelect.className = "inline-select inline-payment";
+    paySelect.setAttribute("aria-label", "編輯支付方式");
+    const paymentOptions = paymentMethods.includes(item.payment)
+      ? paymentMethods
+      : [...paymentMethods, item.payment];
+    paymentOptions.forEach((pay) => {
+      const opt = document.createElement("option");
+      opt.value = pay;
+      opt.textContent = pay;
+      if (pay === item.payment) opt.selected = true;
+      paySelect.appendChild(opt);
+    });
+    tdPayment.appendChild(paySelect);
+
+    // 金額
+    const tdAmount = document.createElement("td");
+    tdAmount.className = "cell-amount";
+    const amountEl = document.createElement("input");
+    amountEl.type = "number";
+    amountEl.className = "inline-input inline-amount";
+    amountEl.value = String(item.amount);
+    amountEl.min = "0";
+    amountEl.step = "any";
+    amountEl.inputMode = "decimal";
+    amountEl.setAttribute("aria-label", "編輯金額");
+    tdAmount.appendChild(amountEl);
+
+    // 備註
+    const tdNote = document.createElement("td");
+    const noteEl = document.createElement("input");
+    noteEl.type = "text";
+    noteEl.className = "inline-input inline-note";
+    noteEl.value = item.note || "";
+    noteEl.maxLength = 100;
+    noteEl.placeholder = "備註（選填）";
+    noteEl.setAttribute("aria-label", "編輯備註");
+    tdNote.appendChild(noteEl);
+
+    // 照片（行內上傳／拍照／移除）
+    const tdPhoto = document.createElement("td");
+    tdPhoto.className = "cell-photo";
+    const photoWrap = document.createElement("div");
+    photoWrap.className = "inline-photo-cell";
+
+    const thumb = document.createElement("img");
+    thumb.className = "inline-photo-thumb" + (editingPhotoDataUrl ? "" : " hidden");
+    thumb.alt = "照片預覽";
+    if (editingPhotoDataUrl) thumb.src = editingPhotoDataUrl;
+
+    const btnRow = document.createElement("div");
+    btnRow.className = "inline-photo-actions";
+
+    const fileId = `inline-photo-file-${item.id}`;
+    const fileLabel = document.createElement("label");
+    fileLabel.htmlFor = fileId;
+    fileLabel.className = "btn-inline-photo";
+    fileLabel.title = "從裝置或雲端選擇照片";
+    fileLabel.textContent = "🖼️";
+
+    const fileInput = document.createElement("input");
+    fileInput.type = "file";
+    fileInput.id = fileId;
+    fileInput.accept = "image/*";
+    fileInput.className = "sr-only inline-photo-input";
+
+    const camId = `inline-photo-cam-${item.id}`;
+    const camLabel = document.createElement("label");
+    camLabel.htmlFor = camId;
+    camLabel.className = "btn-inline-photo";
+    camLabel.title = "立即拍照";
+    camLabel.textContent = "📷";
+
+    const camInput = document.createElement("input");
+    camInput.type = "file";
+    camInput.id = camId;
+    camInput.accept = "image/*";
+    camInput.capture = "environment";
+    camInput.className = "sr-only inline-photo-input";
+
+    const removePhotoBtn = document.createElement("button");
+    removePhotoBtn.type = "button";
+    removePhotoBtn.className = "btn-inline-photo-remove" + (editingPhotoDataUrl ? "" : " hidden");
+    removePhotoBtn.title = "移除照片";
+    removePhotoBtn.textContent = "✕";
+
+    btnRow.append(fileLabel, fileInput, camLabel, camInput, removePhotoBtn);
+    photoWrap.append(thumb, btnRow);
+    tdPhoto.appendChild(photoWrap);
+
+    // 儲存 / 取消
+    const tdAction = document.createElement("td");
+    tdAction.className = "cell-action";
+    const actionGroup = document.createElement("div");
+    actionGroup.className = "action-buttons";
+
+    const saveBtn = document.createElement("button");
+    saveBtn.type = "button";
+    saveBtn.className = "btn-save";
+    saveBtn.dataset.id = item.id;
+    saveBtn.textContent = "儲存";
+
+    const cancelBtn = document.createElement("button");
+    cancelBtn.type = "button";
+    cancelBtn.className = "btn-cancel";
+    cancelBtn.textContent = "取消";
+
+    actionGroup.append(saveBtn, cancelBtn);
+    tdAction.appendChild(actionGroup);
+
+    tr.append(tdDate, tdTitle, tdCategory, tdPayment, tdAmount, tdNote, tdPhoto, tdAction);
+    return tr;
+  }
+})();

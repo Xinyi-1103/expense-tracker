@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>支出日曆 — 翻新椅的記帳網站</title>
+  <link rel="icon" type="image/png" href="cat-logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="page-wrapper">
+    <!-- 頁首標題區 -->
+    <header class="site-header">
+      <div class="header-inner">
+        <div class="header-left">
+          <div class="brand-badge">
+            <img src="cat-logo.png" alt="布偶貓圖示" class="cat-icon-logo" />
+          </div>
+          <div>
+            <h1 class="site-title">翻新椅的記帳網站</h1>
+            <p class="site-subtitle">以日曆檢視每日支出項目，點擊項目即可查看詳細內容 🐾</p>
+          </div>
+        </div>
+
+        <a id="back-home-link" href="index.html" class="btn-back-link">← 返回記帳本</a>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <section class="card calendar-card" aria-labelledby="calendar-section-title">
+        <div class="card-header stats-header">
+          <h2 id="calendar-section-title" class="card-title">🐾 支出日曆</h2>
+          <div class="calendar-toolbar">
+            <div class="view-toggle" role="group" aria-label="切換顯示範圍">
+              <button type="button" id="view-month-btn" class="view-toggle-btn is-active" aria-pressed="true">月</button>
+              <button type="button" id="view-week-btn" class="view-toggle-btn" aria-pressed="false">週</button>
+            </div>
+
+            <select id="cal-category-filter" class="month-input category-filter-select" aria-label="篩選支出類別">
+              <option value="">所有類別</option>
+              <option value="餐飲">餐飲</option>
+              <option value="交通">交通</option>
+              <option value="娛樂">娛樂</option>
+              <option value="日用品">日用品</option>
+              <option value="醫療">醫療</option>
+              <option value="宿舍">宿舍</option>
+              <option value="其他">其他</option>
+              <option value="學業">學業</option>
+            </select>
+
+            <div class="month-controls" aria-label="切換日期範圍">
+              <button
+                type="button"
+                id="cal-prev-btn"
+                class="btn-icon"
+                title="上一個範圍"
+                aria-label="上一個範圍"
+              >
+                &#8249;
+              </button>
+              <input
+                type="month"
+                id="cal-month-picker"
+                class="month-input"
+                aria-label="選擇年份與月份"
+              />
+              <div id="cal-week-picker-wrap" class="week-picker-wrap hidden">
+                <button
+                  type="button"
+                  id="cal-week-range-btn"
+                  class="month-input week-range-btn"
+                  aria-label="選擇週次日期範圍"
+                >
+                  <span id="cal-week-range-text"></span>
+                  <span class="week-picker-icon" aria-hidden="true">📅</span>
+                </button>
+                <input
+                  type="date"
+                  id="cal-date-picker"
+                  class="week-date-hidden"
+                  tabindex="-1"
+                  aria-hidden="true"
+                />
+              </div>
+              <button
+                type="button"
+                id="cal-next-btn"
+                class="btn-icon"
+                title="下一個範圍"
+                aria-label="下一個範圍"
+              >
+                &#8250;
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="calendar-summary">
+          <span id="cal-month-label" class="calendar-month-label"></span>
+          <span id="cal-month-stats" class="records-count">共 0 筆</span>
+        </div>
+
+        <div class="calendar-scroll">
+          <div class="calendar-weekdays" aria-hidden="true">
+            <div class="calendar-weekday is-sunday">日</div>
+            <div class="calendar-weekday">一</div>
+            <div class="calendar-weekday">二</div>
+            <div class="calendar-weekday">三</div>
+            <div class="calendar-weekday">四</div>
+            <div class="calendar-weekday">五</div>
+            <div class="calendar-weekday is-saturday">六</div>
+          </div>
+
+          <div id="calendar-grid" class="calendar-grid" role="grid" aria-label="每月支出日曆"></div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="site-footer">
+      <span>🐾 翻新椅的記帳網站 ・ 小貓陪你安心管荷包 🐾</span>
+    </footer>
+  </div>
+
+  <!-- 單筆支出詳細內容彈出視窗 -->
+  <div id="expense-detail-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="detail-title">
+    <div class="modal-card detail-modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <span id="detail-category-dot" class="category-dot modal-dot" aria-hidden="true"></span>
+          <div>
+            <h2 id="detail-title" class="modal-title">支出詳細內容</h2>
+            <p id="detail-date" class="modal-subtitle"></p>
+          </div>
+        </div>
+        <button type="button" id="detail-close-btn" class="btn-modal-close" aria-label="關閉視窗">&times;</button>
+      </div>
+
+      <div class="modal-body">
+        <dl class="detail-list">
+          <div class="detail-row">
+            <dt>項目</dt>
+            <dd id="detail-item-title" class="detail-value-strong"></dd>
+          </div>
+          <div class="detail-row">
+            <dt>金額</dt>
+            <dd id="detail-amount" class="detail-amount"></dd>
+          </div>
+          <div class="detail-row">
+            <dt>日期</dt>
+            <dd id="detail-date-value"></dd>
+          </div>
+          <div class="detail-row">
+            <dt>類別</dt>
+            <dd id="detail-category"></dd>
+          </div>
+          <div class="detail-row">
+            <dt>支付方式</dt>
+            <dd id="detail-payment"></dd>
+          </div>
+          <div class="detail-row">
+            <dt>備註</dt>
+            <dd id="detail-note"></dd>
+          </div>
+          <div id="detail-photo-row" class="detail-row detail-photo-row hidden">
+            <dt>照片</dt>
+            <dd>
+              <img id="detail-photo-img" class="detail-photo-img" alt="支出照片" />
+            </dd>
+          </div>
+        </dl>
+      </div>
+    </div>
+  </div>
+
+  <script src="calendar.js"></script>
+</body>
+</html>
