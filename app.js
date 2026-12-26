@@ -3,6 +3,8 @@
 
   const STORAGE_KEY = "refurbished_chair_expenses_v1";
   const OWNER_NAME_STORAGE_KEY = "refurbished_chair_owner_name_v1";
+  const MONTHLY_BUDGETS_STORAGE_KEY = "refurbished_chair_monthly_budgets_v1";
+  const BUDGET_MODE_STORAGE_KEY = "refurbished_chair_budget_mode_v1";
   const CATEGORIES_STORAGE_KEY = "refurbished_chair_categories_v2";
   const PAYMENTS_STORAGE_KEY = "refurbished_chair_payments_v2";
   const LEGACY_CUSTOM_CATEGORIES_KEY = "refurbished_chair_custom_categories_v1";
@@ -21,27 +23,27 @@
 
   const DEFAULT_PAYMENT_METHODS = ["現金", "一卡通/悠遊卡"];
 
-  // 柔和大地／奶茶色系配色
+  // Coral 棉紙文具 × 暖珊瑚色系配色
   const CATEGORY_COLORS = {
-    餐飲: "#C68B59",
-    交通: "#8FA38A",
-    娛樂: "#C98A82",
-    日用品: "#D9B37C",
-    醫療: "#8299A8",
-    宿舍: "#8C6B54",
-    其他: "#A8998E",
-    學業: "#A68EA3",
+    餐飲: "#C95A3F",
+    交通: "#5D736B",
+    娛樂: "#B87A68",
+    日用品: "#C79B59",
+    醫療: "#6B7C8C",
+    宿舍: "#7A6356",
+    其他: "#9A9188",
+    學業: "#857384",
   };
 
   const EXTRA_CATEGORY_COLORS = [
-    "#B59272",
-    "#7F9C96",
-    "#C4939B",
-    "#A39A74",
-    "#8F8AA8",
-    "#C29C78",
-    "#8E9F8B",
-    "#B88A7D",
+    "#B86B4B",
+    "#697D75",
+    "#A67478",
+    "#B3925B",
+    "#757A8C",
+    "#96745F",
+    "#7D8772",
+    "#A87B6C",
   ];
 
   // DOM 元素
@@ -78,8 +80,14 @@
   const monthPicker = document.getElementById("month-picker");
   const prevMonthBtn = document.getElementById("prev-month-btn");
   const nextMonthBtn = document.getElementById("next-month-btn");
+  const totalBanner = document.getElementById("total-banner");
   const selectedMonthLabel = document.getElementById("selected-month-label");
   const monthlyTotalEl = document.getElementById("monthly-total");
+  const budgetModeBudgetBtn = document.getElementById("budget-mode-budget-btn");
+  const budgetModeIncomeBtn = document.getElementById("budget-mode-income-btn");
+  const monthlyBudgetInput = document.getElementById("monthly-budget-input");
+  const budgetClearBtn = document.getElementById("budget-clear-btn");
+  const budgetStatusEl = document.getElementById("budget-status");
 
   const statsEmpty = document.getElementById("stats-empty");
   const statsContent = document.getElementById("stats-content");
@@ -125,6 +133,8 @@
 
   // 狀態
   let ownerName = loadOwnerName();
+  let monthlyBudgets = loadMonthlyBudgets();
+  let budgetMode = loadBudgetMode(); // "budget" | "income"
   let categories = loadOptionList(CATEGORIES_STORAGE_KEY, LEGACY_CUSTOM_CATEGORIES_KEY, DEFAULT_CATEGORIES);
   let paymentMethods = loadOptionList(PAYMENTS_STORAGE_KEY, LEGACY_CUSTOM_PAYMENTS_KEY, DEFAULT_PAYMENT_METHODS);
   let expenses = loadExpenses();
@@ -182,6 +192,10 @@
     monthPicker.addEventListener("change", handleMonthChange);
     prevMonthBtn.addEventListener("click", () => shiftMonth(-1));
     nextMonthBtn.addEventListener("click", () => shiftMonth(1));
+    budgetModeBudgetBtn.addEventListener("click", () => setBudgetMode("budget"));
+    budgetModeIncomeBtn.addEventListener("click", () => setBudgetMode("income"));
+    monthlyBudgetInput.addEventListener("input", handleBudgetInput);
+    budgetClearBtn.addEventListener("click", handleClearBudget);
     recordsTbody.addEventListener("click", handleTableClick);
     recordsTbody.addEventListener("change", handleTableChange);
     recordsTbody.addEventListener("keydown", handleTableKeydown);
@@ -640,6 +654,128 @@
     return EXTRA_CATEGORY_COLORS[colorIdx];
   }
 
+  // ===== 月預算／月收入存取與狀態 =====
+
+  function loadBudgetMode() {
+    try {
+      const saved = localStorage.getItem(BUDGET_MODE_STORAGE_KEY);
+      return saved === "income" ? "income" : "budget";
+    } catch {
+      return "budget";
+    }
+  }
+
+  function saveBudgetMode() {
+    try {
+      localStorage.setItem(BUDGET_MODE_STORAGE_KEY, budgetMode);
+    } catch {
+      // 忽略本地儲存錯誤
+    }
+  }
+
+  function setBudgetMode(mode) {
+    if (budgetMode === mode) return;
+    budgetMode = mode === "income" ? "income" : "budget";
+    saveBudgetMode();
+    const total = getMonthlyExpenses().reduce((sum, item) => sum + item.amount, 0);
+    updateBudgetUI(total, false);
+  }
+
+  function loadMonthlyBudgets() {
+    try {
+      const raw = localStorage.getItem(MONTHLY_BUDGETS_STORAGE_KEY);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return {};
+      const cleaned = {};
+      Object.entries(parsed).forEach(([ym, val]) => {
+        const num = Number(val);
+        if (/^\d{4}-\d{2}$/.test(ym) && Number.isFinite(num) && num > 0) {
+          cleaned[ym] = Math.round(num * 100) / 100;
+        }
+      });
+      return cleaned;
+    } catch {
+      return {};
+    }
+  }
+
+  function saveMonthlyBudgets() {
+    try {
+      localStorage.setItem(MONTHLY_BUDGETS_STORAGE_KEY, JSON.stringify(monthlyBudgets));
+    } catch {
+      // 忽略本地儲存錯誤
+    }
+  }
+
+  function handleBudgetInput() {
+    const raw = monthlyBudgetInput.value.trim();
+    const num = raw === "" ? NaN : Number(raw);
+    if (Number.isFinite(num) && num > 0) {
+      monthlyBudgets[selectedMonth] = Math.round(num * 100) / 100;
+    } else {
+      delete monthlyBudgets[selectedMonth];
+    }
+    saveMonthlyBudgets();
+
+    const total = getMonthlyExpenses().reduce((sum, item) => sum + item.amount, 0);
+    updateBudgetUI(total, false);
+  }
+
+  function handleClearBudget() {
+    delete monthlyBudgets[selectedMonth];
+    saveMonthlyBudgets();
+    monthlyBudgetInput.value = "";
+    const total = getMonthlyExpenses().reduce((sum, item) => sum + item.amount, 0);
+    updateBudgetUI(total, false);
+    monthlyBudgetInput.focus();
+  }
+
+  function updateBudgetUI(total, syncInput = true) {
+    const isIncome = budgetMode === "income";
+    const budget = monthlyBudgets[selectedMonth];
+    const hasBudget = Number.isFinite(budget) && budget > 0;
+
+    budgetModeBudgetBtn.classList.toggle("is-active", !isIncome);
+    budgetModeBudgetBtn.setAttribute("aria-pressed", String(!isIncome));
+    budgetModeIncomeBtn.classList.toggle("is-active", isIncome);
+    budgetModeIncomeBtn.setAttribute("aria-pressed", String(isIncome));
+
+    monthlyBudgetInput.placeholder = isIncome ? "輸入本月收入（選填）" : "輸入本月預算（選填）";
+    monthlyBudgetInput.setAttribute("aria-label", isIncome ? "輸入本月收入金額" : "輸入本月預算金額");
+
+    if (syncInput) {
+      monthlyBudgetInput.value = hasBudget ? String(budget) : "";
+    }
+
+    budgetClearBtn.classList.toggle("hidden", !hasBudget);
+
+    if (!hasBudget) {
+      totalBanner.classList.remove("is-over-budget");
+      budgetStatusEl.classList.add("hidden");
+      budgetStatusEl.classList.remove("is-over");
+      budgetStatusEl.textContent = "";
+      return;
+    }
+
+    const diff = Math.round((budget - total) * 100) / 100;
+    const isOver = total > budget;
+
+    totalBanner.classList.toggle("is-over-budget", isOver);
+    budgetStatusEl.classList.remove("hidden");
+    budgetStatusEl.classList.toggle("is-over", isOver);
+
+    if (isOver) {
+      budgetStatusEl.textContent = isIncome
+        ? `本月支出已超出收入 ${formatCurrency(Math.abs(diff))}`
+        : `已超出本月預算 ${formatCurrency(Math.abs(diff))}`;
+    } else {
+      budgetStatusEl.textContent = isIncome
+        ? `本月結餘 ${formatCurrency(diff)}`
+        : `本月剩餘預算 ${formatCurrency(diff)}`;
+    }
+  }
+
   // ===== 資料存取 =====
 
   function loadExpenses() {
@@ -658,6 +794,8 @@
       version: 1,
       exportedAt: new Date().toISOString(),
       ownerName,
+      budgetMode,
+      monthlyBudgets,
       categories,
       paymentMethods,
       expenses,
@@ -698,6 +836,25 @@
         // 若尚未自訂名稱且備份檔含名稱，則一併還原
         if (!ownerName && parsed && typeof parsed.ownerName === "string" && parsed.ownerName.trim()) {
           saveOwnerName(parsed.ownerName);
+        }
+
+        // 合併月預算／月收入設定（不覆蓋已設定的月份）
+        if (parsed && (parsed.budgetMode === "budget" || parsed.budgetMode === "income") && Object.keys(monthlyBudgets).length === 0) {
+          budgetMode = parsed.budgetMode;
+          saveBudgetMode();
+        }
+        if (parsed && parsed.monthlyBudgets && typeof parsed.monthlyBudgets === "object" && !Array.isArray(parsed.monthlyBudgets)) {
+          let budgetChanged = false;
+          Object.entries(parsed.monthlyBudgets).forEach(([ym, val]) => {
+            const num = Number(val);
+            if (/^\d{4}-\d{2}$/.test(ym) && Number.isFinite(num) && num > 0 && !monthlyBudgets[ym]) {
+              monthlyBudgets[ym] = Math.round(num * 100) / 100;
+              budgetChanged = true;
+            }
+          });
+          if (budgetChanged) {
+            saveMonthlyBudgets();
+          }
         }
 
         // 合併自訂類別與支付方式
@@ -1222,6 +1379,7 @@
 
     selectedMonthLabel.textContent = formatYearMonthLabel(selectedMonth);
     monthlyTotalEl.textContent = formatCurrency(total);
+    updateBudgetUI(total, true);
     recordsCount.textContent = `共 ${monthlyExpenses.length} 筆`;
     if (calendarLink) {
       calendarLink.href = `calendar.html?month=${encodeURIComponent(selectedMonth)}`;
@@ -1318,7 +1476,7 @@
       const path = document.createElementNS(svgNS, "path");
       path.setAttribute("d", d);
       path.setAttribute("fill", item.color);
-      path.setAttribute("stroke", "#FFFDF9");
+      path.setAttribute("stroke", "#FAF9F6");
       path.setAttribute("stroke-width", "2");
       path.setAttribute("class", "pie-slice");
       path.dataset.category = item.category;
