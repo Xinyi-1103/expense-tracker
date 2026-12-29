@@ -193,6 +193,21 @@
     });
 
     renderCalendar();
+
+    if (window.ExpenseSync && window.ExpenseSync.isConfigured()) {
+      window.ExpenseSync.syncNow()
+        .then((res) => {
+          if (res && res.changedLocal) {
+            categories = loadCategories();
+            expenses = loadExpenses();
+            applySiteBranding();
+            populateCategoryFilter();
+            categoryFilter.value = selectedCategory;
+            renderCalendar();
+          }
+        })
+        .catch(() => {});
+    }
   }
 
   function setViewMode(mode) {

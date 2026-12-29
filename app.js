@@ -131,6 +131,22 @@
   const deleteModalBackBtn = document.getElementById("delete-modal-back-btn");
   const deleteModalConfirmBtn = document.getElementById("delete-modal-confirm-btn");
 
+  const syncOpenBtn = document.getElementById("sync-open-btn");
+  const syncStatusDot = document.getElementById("sync-status-dot");
+  const syncBtnLabel = document.getElementById("sync-btn-label");
+  const syncModal = document.getElementById("sync-modal");
+  const syncModalCloseBtn = document.getElementById("sync-modal-close-btn");
+  const syncStateText = document.getElementById("sync-state-text");
+  const syncLastTime = document.getElementById("sync-last-time");
+  const syncTokenForm = document.getElementById("sync-token-form");
+  const syncTokenInput = document.getElementById("sync-token-input");
+  const syncToggleVisBtn = document.getElementById("sync-toggle-vis-btn");
+  const syncModalError = document.getElementById("sync-modal-error");
+  const syncModalSuccess = document.getElementById("sync-modal-success");
+  const syncConnectBtn = document.getElementById("sync-connect-btn");
+  const syncNowBtn = document.getElementById("sync-now-btn");
+  const syncDisconnectBtn = document.getElementById("sync-disconnect-btn");
+
   // 狀態
   let ownerName = loadOwnerName();
   let monthlyBudgets = loadMonthlyBudgets();
@@ -220,12 +236,42 @@
         closeDeleteConfirmModal();
       }
     });
+    if (syncOpenBtn) {
+      syncOpenBtn.addEventListener("click", openSyncModal);
+    }
+    if (syncModalCloseBtn) {
+      syncModalCloseBtn.addEventListener("click", closeSyncModal);
+    }
+    if (syncModal) {
+      syncModal.addEventListener("click", (event) => {
+        if (event.target === syncModal) {
+          closeSyncModal();
+        }
+      });
+    }
+    if (syncTokenForm) {
+      syncTokenForm.addEventListener("submit", handleSyncConnect);
+    }
+    if (syncToggleVisBtn) {
+      syncToggleVisBtn.addEventListener("click", handleToggleTokenVisibility);
+    }
+    if (syncNowBtn) {
+      syncNowBtn.addEventListener("click", handleManualSyncNow);
+    }
+    if (syncDisconnectBtn) {
+      syncDisconnectBtn.addEventListener("click", handleSyncDisconnect);
+    }
+    if (window.ExpenseSync) {
+      window.ExpenseSync.onStatusChange(handleSyncStatusEvent);
+    }
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         if (!photoLightboxModal.classList.contains("hidden")) {
           closePhotoLightbox();
         } else if (!deleteConfirmModal.classList.contains("hidden")) {
           closeDeleteConfirmModal();
+        } else if (syncModal && !syncModal.classList.contains("hidden")) {
+          closeSyncModal();
         } else if (!ownerModal.classList.contains("hidden")) {
           closeOwnerModal();
         } else if (!optionsModal.classList.contains("hidden")) {
@@ -237,10 +283,173 @@
     });
 
     render();
+    refreshSyncUI();
+
+    if (window.ExpenseSync && window.ExpenseSync.isConfigured()) {
+      window.ExpenseSync.syncNow().catch(() => {});
+    }
 
     if (!hasSavedOwnerName()) {
       openOwnerModal(true);
     }
+  }
+
+  // ===== GitHub 雲端同步互動 =====
+
+  function reloadAllFromStorage() {
+    ownerName = loadOwnerName();
+    monthlyBudgets = loadMonthlyBudgets();
+    budgetMode = loadBudgetMode();
+    categories = loadOptionList(CATEGORIES_STORAGE_KEY, LEGACY_CUSTOM_CATEGORIES_KEY, DEFAULT_CATEGORIES);
+    paymentMethods = loadOptionList(PAYMENTS_STORAGE_KEY, LEGACY_CUSTOM_PAYMENTS_KEY, DEFAULT_PAYMENT_METHODS);
+    expenses = loadExpenses();
+
+    applySiteBranding();
+    renderSelectOptions(categorySelect, categories);
+    renderSelectOptions(paymentSelect, paymentMethods);
+    render();
+  }
+
+  function refreshSyncUI(overrideStatus, overrideMessage) {
+    if (!window.ExpenseSync || !syncStatusDot || !syncBtnLabel) return;
+    const config = window.ExpenseSync.loadConfig();
+    const configured = Boolean(config.token);
+    const status = overrideStatus || (configured ? "synced" : "disconnected");
+
+    syncStatusDot.className = `sync-status-dot is-${status}`;
+    if (status === "syncing") {
+      syncBtnLabel.textContent = "同步中...";
+    } else if (status === "error") {
+      syncBtnLabel.textContent = "同步失敗";
+    } else if (configured) {
+      syncBtnLabel.textContent = "已同步";
+    } else {
+      syncBtnLabel.textContent = "雲端同步";
+    }
+
+    if (syncStateText) {
+      if (status === "syncing") {
+        syncStateText.textContent = overrideMessage || "同步中...";
+      } else if (status === "error") {
+        syncStateText.textContent = "同步失敗（請檢查 Token 或網路）";
+      } else if (configured) {
+        syncStateText.textContent = config.username
+          ? `已連線（@${config.username}）`
+          : "已連線至私人 Gist";
+      } else {
+        syncStateText.textContent = "尚未連線（僅存於本機）";
+      }
+    }
+
+    if (syncLastTime) {
+      syncLastTime.textContent = window.ExpenseSync.formatLastSynced(config.lastSyncedAt);
+    }
+
+    if (syncNowBtn) {
+      syncNowBtn.classList.toggle("hidden", !configured);
+      syncNowBtn.disabled = status === "syncing";
+    }
+    if (syncDisconnectBtn) {
+      syncDisconnectBtn.classList.toggle("hidden", !configured);
+      syncDisconnectBtn.disabled = status === "syncing";
+    }
+    if (syncConnectBtn) {
+      syncConnectBtn.disabled = status === "syncing";
+      syncConnectBtn.textContent = status === "syncing" ? "同步中..." : configured ? "更新並同步" : "儲存並同步";
+    }
+  }
+
+  function handleSyncStatusEvent(event) {
+    if (!event) return;
+    if (event.status === "synced" && event.changedLocal) {
+      reloadAllFromStorage();
+    }
+    refreshSyncUI(event.status, event.message);
+    if (event.status === "error" && syncModalError && syncModal && !syncModal.classList.contains("hidden")) {
+      syncModalError.textContent = event.message || "同步失敗，請稍後再試。";
+      if (syncModalSuccess) syncModalSuccess.classList.add("hidden");
+    }
+  }
+
+  function openSyncModal() {
+    if (!syncModal || !window.ExpenseSync) return;
+    const config = window.ExpenseSync.loadConfig();
+    syncTokenInput.value = config.token || "";
+    syncTokenInput.type = "password";
+    syncToggleVisBtn.textContent = "顯示";
+    syncModalError.textContent = "";
+    syncModalSuccess.classList.add("hidden");
+    refreshSyncUI();
+
+    syncModal.classList.remove("hidden");
+    document.body.classList.add("modal-open");
+    syncTokenInput.focus();
+  }
+
+  function closeSyncModal() {
+    if (!syncModal) return;
+    syncModal.classList.add("hidden");
+    if (
+      categoryModal.classList.contains("hidden") &&
+      optionsModal.classList.contains("hidden") &&
+      ownerModal.classList.contains("hidden") &&
+      deleteConfirmModal.classList.contains("hidden") &&
+      photoLightboxModal.classList.contains("hidden")
+    ) {
+      document.body.classList.remove("modal-open");
+    }
+  }
+
+  function handleToggleTokenVisibility() {
+    const isPassword = syncTokenInput.type === "password";
+    syncTokenInput.type = isPassword ? "text" : "password";
+    syncToggleVisBtn.textContent = isPassword ? "隱藏" : "顯示";
+  }
+
+  async function handleSyncConnect(event) {
+    event.preventDefault();
+    if (!window.ExpenseSync) return;
+    syncModalError.textContent = "";
+    syncModalSuccess.classList.add("hidden");
+
+    const token = syncTokenInput.value.trim();
+    if (!token) {
+      syncModalError.textContent = "請先貼上 GitHub Personal Access Token。";
+      syncTokenInput.focus();
+      return;
+    }
+
+    try {
+      await window.ExpenseSync.connectWithToken(token);
+      syncModalSuccess.textContent = "連線成功！已與你的 GitHub 私人 Gist 完成雙向同步。";
+      syncModalSuccess.classList.remove("hidden");
+    } catch (err) {
+      syncModalError.textContent = err.message || "連線失敗，請檢查 Token 是否正確。";
+    }
+  }
+
+  async function handleManualSyncNow() {
+    if (!window.ExpenseSync) return;
+    syncModalError.textContent = "";
+    syncModalSuccess.classList.add("hidden");
+
+    try {
+      await window.ExpenseSync.syncNow({ forcePush: true });
+      syncModalSuccess.textContent = "同步完成！本機與雲端已是最新狀態。";
+      syncModalSuccess.classList.remove("hidden");
+    } catch (err) {
+      syncModalError.textContent = err.message || "同步失敗，請稍後再試。";
+    }
+  }
+
+  function handleSyncDisconnect() {
+    if (!window.ExpenseSync) return;
+    window.ExpenseSync.disconnect();
+    syncTokenInput.value = "";
+    syncModalError.textContent = "";
+    syncModalSuccess.textContent = "已中斷雲端同步並清除本機 Token（本機帳目仍完整保留）。";
+    syncModalSuccess.classList.remove("hidden");
+    refreshSyncUI("disconnected");
   }
 
   // ===== 自訂記帳本名稱 =====
@@ -268,6 +477,10 @@
       localStorage.setItem(OWNER_NAME_STORAGE_KEY, ownerName);
     } catch {
       // 忽略本地儲存錯誤
+    }
+    if (window.ExpenseSync) {
+      window.ExpenseSync.touchSetting("ownerName");
+      window.ExpenseSync.scheduleSync();
     }
     applySiteBranding();
   }
@@ -366,6 +579,11 @@
       localStorage.setItem(storageKey, JSON.stringify(fullList));
     } catch {
       // 忽略本地儲存錯誤
+    }
+    if (window.ExpenseSync) {
+      const field = storageKey === CATEGORIES_STORAGE_KEY ? "categories" : "paymentMethods";
+      window.ExpenseSync.touchSetting(field);
+      window.ExpenseSync.scheduleSync();
     }
   }
 
@@ -622,12 +840,15 @@
 
       // 同步更新既有支出紀錄中的對應名稱，保持統計與列表一致
       let expensesChanged = false;
+      const now = Date.now();
       expenses.forEach((item) => {
         if (isCategory && item.category === oldName) {
           item.category = newName;
+          item.updatedAt = now;
           expensesChanged = true;
         } else if (!isCategory && item.payment === oldName) {
           item.payment = newName;
+          item.updatedAt = now;
           expensesChanged = true;
         }
       });
@@ -671,6 +892,10 @@
     } catch {
       // 忽略本地儲存錯誤
     }
+    if (window.ExpenseSync) {
+      window.ExpenseSync.touchSetting("budgetMode");
+      window.ExpenseSync.scheduleSync();
+    }
   }
 
   function setBudgetMode(mode) {
@@ -705,6 +930,10 @@
       localStorage.setItem(MONTHLY_BUDGETS_STORAGE_KEY, JSON.stringify(monthlyBudgets));
     } catch {
       // 忽略本地儲存錯誤
+    }
+    if (window.ExpenseSync) {
+      window.ExpenseSync.touchSetting("monthlyBudgets");
+      window.ExpenseSync.scheduleSync();
     }
   }
 
@@ -907,6 +1136,7 @@
           }
 
           existingIds.add(id);
+          const createdTs = Number(rawItem.createdAt) || Date.now();
           validNewItems.push({
             id,
             title,
@@ -916,7 +1146,8 @@
             payment: typeof rawItem.payment === "string" && rawItem.payment.trim() ? rawItem.payment.trim() : "現金",
             note: typeof rawItem.note === "string" ? rawItem.note : "",
             photo: typeof rawItem.photo === "string" ? rawItem.photo : "",
-            createdAt: Number(rawItem.createdAt) || Date.now(),
+            createdAt: createdTs,
+            updatedAt: Number(rawItem.updatedAt) || createdTs,
           });
         });
 
@@ -948,6 +1179,9 @@
   function saveExpenses() {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(expenses));
+      if (window.ExpenseSync) {
+        window.ExpenseSync.scheduleSync();
+      }
       return true;
     } catch {
       formError.textContent = "瀏覽器儲存空間不足，無法寫入（建議移除部分舊照片或使用較小的圖片）。";
@@ -1098,6 +1332,7 @@
       return;
     }
 
+    const now = Date.now();
     const newExpense = {
       id: generateId(),
       title,
@@ -1107,7 +1342,8 @@
       payment,
       note,
       photo: pendingPhotoDataUrl || "",
-      createdAt: Date.now(),
+      createdAt: now,
+      updatedAt: now,
     };
 
     expenses.push(newExpense);
@@ -1240,6 +1476,9 @@
       editingId = null;
       editingPhotoDataUrl = "";
     }
+    if (window.ExpenseSync) {
+      window.ExpenseSync.recordDeletion(id);
+    }
     expenses = expenses.filter((item) => item.id !== id);
     saveExpenses();
     closeDeleteConfirmModal();
@@ -1349,6 +1588,7 @@
     target.amount = Math.round(amount * 100) / 100;
     target.note = note;
     target.photo = editingPhotoDataUrl || "";
+    target.updatedAt = Date.now();
 
     if (!saveExpenses()) {
       Object.assign(target, prevSnapshot);

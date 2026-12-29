@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&family=Newsreader:opsz,wght@6..72,400&family=Noto+Sans+TC:wght@400;500;600&family=Noto+Serif+TC:wght@600&family=Vollkorn:wght@600&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="styles.css?v=14" />
+  <link rel="stylesheet" href="styles.css?v=15" />
 </head>
 <body>
   <div class="page-wrapper">
@@ -37,7 +37,11 @@
           </div>
         </div>
 
-        <div class="header-actions" aria-label="資料備份與匯入">
+        <div class="header-actions" aria-label="資料備份與雲端同步">
+          <button type="button" id="sync-open-btn" class="btn-backup btn-sync-header" title="設定或查看 GitHub 跨裝置雲端同步">
+            <span id="sync-status-dot" class="sync-status-dot" aria-hidden="true"></span>
+            <span id="sync-btn-label">雲端同步</span>
+          </button>
           <button type="button" id="export-backup-btn" class="btn-backup" title="下載所有帳目與自訂選項的備份檔">
             ⬇ 匯出備份
           </button>
@@ -455,6 +459,76 @@
     </div>
   </div>
 
-  <script src="app.js?v=7"></script>
+  <!-- GitHub 雲端同步設定彈出視窗 -->
+  <div id="sync-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="sync-modal-title">
+    <div class="modal-card sync-modal-card">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <div>
+            <h2 id="sync-modal-title" class="modal-title">GitHub 跨裝置雲端同步</h2>
+            <p class="modal-subtitle">使用你自己的私人 Gist 在手機與電腦間自動同步帳本</p>
+          </div>
+        </div>
+        <button type="button" id="sync-modal-close-btn" class="btn-modal-close" aria-label="關閉視窗">&times;</button>
+      </div>
+
+      <div class="modal-body sync-modal-body">
+        <div id="sync-status-box" class="sync-status-box">
+          <div class="sync-status-row">
+            <span class="sync-status-key">連線狀態</span>
+            <strong id="sync-state-text" class="sync-status-val">尚未連線（僅存於本機）</strong>
+          </div>
+          <div class="sync-status-row">
+            <span class="sync-status-key">上次同步</span>
+            <span id="sync-last-time" class="sync-status-val">尚未同步</span>
+          </div>
+        </div>
+
+        <form id="sync-token-form" class="sync-token-form" novalidate>
+          <label for="sync-token-input" class="sync-field-label">GitHub Personal Access Token（僅需 gist 權限）</label>
+          <div class="sync-token-row">
+            <input
+              type="password"
+              id="sync-token-input"
+              class="options-new-input sync-token-input"
+              placeholder="貼上 ghp_ 開頭的 GitHub Token"
+              autocomplete="off"
+              spellcheck="false"
+            />
+            <button type="button" id="sync-toggle-vis-btn" class="btn-cancel sync-vis-btn" aria-label="顯示或隱藏 Token">顯示</button>
+          </div>
+
+          <p id="sync-modal-error" class="form-error" role="alert" aria-live="polite"></p>
+          <p id="sync-modal-success" class="sync-success-msg hidden" role="status" aria-live="polite"></p>
+
+          <div class="sync-action-row">
+            <button type="submit" id="sync-connect-btn" class="btn-save sync-primary-btn">儲存並同步</button>
+            <button type="button" id="sync-now-btn" class="btn-edit sync-secondary-btn hidden">立即同步</button>
+            <button type="button" id="sync-disconnect-btn" class="btn-delete sync-disconnect-btn hidden">中斷連線</button>
+          </div>
+        </form>
+
+        <div class="sync-guide-box">
+          <p class="sync-guide-title">如何取得 Token（約 30 秒，手機與電腦貼上同一把即可同步）：</p>
+          <ol class="sync-guide-list">
+            <li>
+              點擊
+              <a
+                href="https://github.com/settings/tokens/new?scopes=gist&description=Expense%20Tracker%20Sync"
+                target="_blank"
+                rel="noopener noreferrer"
+              >前往 GitHub 建立同步 Token</a>（已自動預勾 <code>gist</code> 權限）。
+            </li>
+            <li>捲到最下方點 <strong>Generate token</strong>，複製產生的 <code>ghp_...</code> 字串。</li>
+            <li>在電腦與手機各自貼上這把 Token 並按「儲存並同步」，系統會自動找到同一份私人帳本並合併資料。</li>
+          </ol>
+          <p class="sync-privacy-note">Token 只會儲存在你自己的瀏覽器本機空間，不會傳給任何第三方伺服器；中斷連線只會清除 Token，不會刪除本機帳目。</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="sync.js?v=1"></script>
+  <script src="app.js?v=8"></script>
 </body>
 </html>

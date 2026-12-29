@@ -39,6 +39,9 @@
   --color-danger-ring: oklch(51% 0.155 26 / 0.20);
   --color-sunday: oklch(54% 0.145 29);
   --color-saturday: oklch(44% 0.030 160);
+  --color-sync-ok: oklch(52% 0.125 148);
+  --color-sync-ok-bg: oklch(94.5% 0.025 148);
+  --color-sync-working: oklch(64% 0.135 65);
 
   /* Light & Directional Cast (one daylight from top-left) */
   --shade: 32% 0.03 50;
@@ -183,6 +186,26 @@ a:hover {
   transform: translateY(-1px);
   box-shadow: var(--edge-stock), var(--cast-stock-lift);
   color: var(--color-accent-2);
+}
+
+.sync-status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: var(--color-rule-2);
+  flex-shrink: 0;
+}
+
+.sync-status-dot.is-synced {
+  background-color: var(--color-sync-ok);
+}
+
+.sync-status-dot.is-syncing {
+  background-color: var(--color-sync-working);
+}
+
+.sync-status-dot.is-error {
+  background-color: var(--color-danger);
 }
 
 .header-left {
@@ -541,6 +564,144 @@ a:hover {
 .btn-danger-solid:hover {
   transform: translateY(-1px);
   background-color: var(--color-danger-hover);
+}
+
+/* GitHub Cloud Sync Modal */
+.sync-modal-card {
+  max-width: 520px;
+}
+
+.sync-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sync-status-box {
+  padding: 12px 16px;
+  border-radius: var(--radius-input);
+  background-color: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sync-status-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 0.86rem;
+}
+
+.sync-status-key {
+  color: var(--color-muted);
+  flex-shrink: 0;
+}
+
+.sync-status-val {
+  color: var(--color-ink);
+  text-align: right;
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+.sync-token-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sync-field-label {
+  font-size: 0.84rem;
+  font-weight: 500;
+  color: var(--color-muted);
+}
+
+.sync-token-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sync-token-input {
+  height: 42px;
+}
+
+.sync-vis-btn {
+  height: 42px;
+  padding: 0 14px;
+  flex-shrink: 0;
+}
+
+.sync-success-msg {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: var(--radius-input);
+  background-color: var(--color-sync-ok-bg);
+  color: var(--color-sync-ok);
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.sync-action-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.sync-primary-btn,
+.sync-secondary-btn,
+.sync-disconnect-btn {
+  height: 40px;
+  padding: 0 16px;
+}
+
+.sync-disconnect-btn {
+  margin-left: auto;
+}
+
+.sync-guide-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-input);
+  background-color: var(--color-paper);
+  border: var(--rule-hair) solid var(--color-rule);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sync-guide-title {
+  margin: 0;
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.sync-guide-list {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 0.84rem;
+  color: var(--color-ink-2);
+}
+
+.sync-guide-list code {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background-color: var(--color-paper-2);
+  font-size: 0.82rem;
+}
+
+.sync-privacy-note {
+  margin: 4px 0 0;
+  font-family: var(--font-outlier);
+  font-size: 0.82rem;
+  color: var(--color-muted);
 }
 
 /* Options Manage Modal */
@@ -2043,6 +2204,23 @@ body.modal-open {
     grid-template-columns: 1fr 1fr;
     width: 100%;
     gap: 8px;
+  }
+
+  .btn-sync-header {
+    grid-column: 1 / -1;
+  }
+
+  .sync-action-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .sync-primary-btn {
+    grid-column: 1 / -1;
+  }
+
+  .sync-disconnect-btn {
+    margin-left: 0;
   }
 
   .btn-backup,
